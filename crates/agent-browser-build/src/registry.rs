@@ -197,6 +197,7 @@ fn rewrite_actions_module(out_dir: &Path, source: &Path) -> PathBuf {
     let contents = read_rewrite_source(source, "actions file");
     let contents = rewrite_confirmation_handling(contents.feature("confirmation"));
     let contents = rewrite_session_info_namespace(contents.feature("namespace"));
+    let contents = rewrite_pinned_tab_release(contents.feature("embedding"));
     let contents = rewrite_command_scope(contents.feature("documents"));
     let contents = rewrite_semantic_click(contents);
     let contents = rewrite_screenshot_baseline(contents.feature("capture"));

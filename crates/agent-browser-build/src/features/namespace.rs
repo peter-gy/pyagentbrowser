@@ -92,6 +92,18 @@ pub(crate) fn rewrite_tab_binding_module(out_dir: &Path, source: &Path) -> PathB
     destination
 }
 
+/// A session can attach to a new tab just before its owner records the pin.
+/// Upstream then detaches but keeps the dead session on the tab, so a later
+/// switch to the released tab fails.
+pub(crate) fn rewrite_pinned_tab_release(contents: Source) -> Source {
+    replace_once_named(
+        contents,
+        "session of a tab pinned by a peer",
+        "                    if pinned_by_other && !controls_active {\n",
+        "                    if pinned_by_other && !controls_active {\n                        mgr.release_page_session(page_sid);\n",
+    )
+}
+
 pub(crate) fn rewrite_session_info_namespace(contents: Source) -> Source {
     replace_once_named(
         contents,

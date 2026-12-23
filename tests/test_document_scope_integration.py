@@ -198,18 +198,20 @@ def test_pinned_tab_refuses_another_session(chrome_path: Path, tmp_path: Path) -
     try:
         assert _wait_for_cdp(port)
         stamp = time.monotonic_ns()
-        owner_name = f"owner-{stamp}"
-        peer = Browser.attach(port, session=SessionOptions(session_id=f"peer-{stamp}"))
-        with peer:
-            with Browser.attach(
-                port, session=SessionOptions(session_id=owner_name, pin_tab=True)
-            ) as owner:
-                pinned = owner.tabs.open("data:text/html,<title>Owned</title>")
-                for attempt in (peer.tabs.switch, peer.tabs.close):
-                    with pytest.raises(BrowserError, match=owner_name) as locked:
-                        attempt(id=_peer_tab(peer, pinned.target_id))
-                    assert locked.value.code == "tab_locked"
-            peer.tabs.switch(id=_peer_tab(peer, pinned.target_id))
+        with Browser.attach(port, session=SessionOptions(session_id=f"peer-{stamp}")) as peer:
+            # The peer can discover a tab right before its owner records the pin.
+            for attempt in range(6):
+                owner_name = f"owner-{stamp}-{attempt}"
+                with Browser.attach(
+                    port, session=SessionOptions(session_id=owner_name, pin_tab=True)
+                ) as owner:
+                    pinned = owner.tabs.open(f"data:text/html,<title>Owned {attempt}</title>")
+                    for take in (peer.tabs.switch, peer.tabs.close):
+                        with pytest.raises(BrowserError, match=owner_name) as locked:
+                            take(id=_peer_tab(peer, pinned.target_id))
+                        assert locked.value.code == "tab_locked"
+                switched = peer.tabs.switch(id=_peer_tab(peer, pinned.target_id))
+                assert switched.title == f"Owned {attempt}"
     finally:
         _stop_process(process)
 

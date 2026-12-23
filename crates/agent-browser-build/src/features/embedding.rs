@@ -10,6 +10,22 @@ use std::{
 pub(crate) fn rewrite_browser_module(out_dir: &Path, source: &Path) -> PathBuf {
     let destination = out_dir.join("agent_browser_browser.rs");
     let contents = read_rewrite_source(source, "browser file").feature("embedding");
+    let contents = replace_once_named(
+        contents,
+        "released page session",
+        "    /// A page this session only observes: another live session pinned it, so it\n",
+        r#"    /// Forgets a detached session, so the next switch to its page attaches again.
+    pub fn release_page_session(&mut self, session_id: &str) {
+        for page in &mut self.pages {
+            if page.session_id == session_id {
+                page.session_id.clear();
+            }
+        }
+    }
+
+    /// A page this session only observes: another live session pinned it, so it
+"#,
+    );
     assert!(
         contents.contains("\"targetId\": p.target_id"),
         "upstream tab_list target id contract changed"

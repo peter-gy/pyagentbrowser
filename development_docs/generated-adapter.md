@@ -48,7 +48,7 @@ Git submodule checkout.
 | Frame waits           | Read the URL and load state of the selected frame, and refuse a network-idle wait in a frame | Document scope integration tests |
 | Ref generation        | Number the main document whose refs are active. Restore the number with the refs after a Back/Forward Cache restore, and on Chrome when a tab becomes active again | Navigation, ref, and document scope integration tests |
 | Ref identity          | Fail an SDK ref whose element was replaced, on CDP and BiDi | Frame geometry and Firefox integration tests |
-| Pinned tabs           | Mark a pin that this process holds, because upstream counts a pin only while a daemon is alive | Document scope integration tests |
+| Pinned tabs           | Mark a pin that this process holds, because upstream counts a pin only while a daemon is alive. Forget the session of a tab that a peer pinned, so the tab can be used once it is released | Document scope integration tests |
 | Attach record         | Keep it in the engine's memory, so an engine leaves the file of a command line session alone | Document scope integration tests |
 | Semantic click        | Run the whole click command on a semantic locator's match, so `button`, `modifiers`, and `clickCount` apply | Document integration tests |
 | Session settings      | Build the settings from environment defaults, the environment connection target, and engine options, keep security settings in process memory, and refuse a planned change to them except a first allowed-domains list. Refuse a safety rule that names no action | Adapter smoke and native option tests       |
