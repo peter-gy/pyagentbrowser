@@ -14,6 +14,8 @@ and capture. Direct CDP frame handles provide execution-context selection and
 raw protocol access. They have their own lifetime and cannot be passed as
 `agentbrowser.Frame` handles.
 
+`browser.cdp` requires a browser that speaks CDP. On Firefox and WebDriver sessions, its first operation raises `UnsupportedActionError` with `action` set to `cdp_url`. See [Engines and providers](/guides/engines).
+
 Install the WebSocket transport:
 
 ```bash
@@ -53,7 +55,7 @@ title = target.evaluate("document.title")
 print(title)
 ```
 
-The direct target handle can select a tab by its label, URL, or stable target ID. `agentbrowser.CDPTarget`, used by `Browser.attach()`, is a different object that configures a browser debugging endpoint.
+The direct target handle can select a tab by its label, URL, or stable target ID.
 
 ## Select an execution context
 

@@ -21,7 +21,8 @@ Browser or AsyncBrowser controller
 | --- | --- |
 | Controller | The Python `Browser` or `AsyncBrowser` object used by application code. |
 | Native session | The ordered command, policy, identity, and persistence boundary owned by the controller. |
-| Browser process | A locally launched Chrome or Chromium process. An attached endpoint is externally owned. |
+| Browser process | A locally launched browser, Chrome by default. An attached endpoint is externally owned. |
+| Protocol | How the engine drives the browser. Chrome, Lightpanda, and Obscura use the Chrome DevTools Protocol (CDP), Firefox uses WebDriver BiDi, and Safari, iOS, and Ladybird use WebDriver. |
 | Page | A handle bound to one browser page target. Acquire the configured or active target through `browser.page`, or select one through `browser.tabs.get()`. |
 | Frame | A handle bound to one child browsing context. Observation, queries, evaluation, waits, and ref actions carry its frame identity. |
 | Direct CDP handle | An execution context or raw protocol target from the direct Chrome DevTools Protocol API. Context handles are generation-bound. |
@@ -31,10 +32,12 @@ Browser or AsyncBrowser controller
 | API | When startup happens | Browser ownership |
 | --- | --- | --- |
 | `Browser()` | First browser-dependent operation | Controller launches and owns the local process |
-| `Browser.launch()` | Before the call returns | Controller launches and owns the local process |
-| `Browser.attach(CDPTarget(...))` | Before the call returns | External owner keeps the browser process |
+| `Browser.launch()` | Before the call returns | Controller owns the local process or provider session |
+| `Browser.attach(endpoint)` | Before the call returns | External owner keeps the browser process |
 
 An explicit URL passed to `browser.page.read(url=...)` can use the engine's HTTP reader before browser startup. Reading the active document, using direct CDP, or acting on a page starts a lazy local browser.
+
+The typed API is the same on every protocol. An action the browser's protocol does not implement raises `UnsupportedActionError`. See [Engines and providers](/guides/engines).
 
 ## Operation, action, and command
 

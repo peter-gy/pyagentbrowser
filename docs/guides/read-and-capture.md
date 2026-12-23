@@ -60,13 +60,14 @@ print(screenshot.annotations)
 ```
 
 Screenshot capture creates the artifact directory. `page.capture` targets the
-page and `frame.capture` targets the rendered frame rectangle. Set `format` to
-`png` or `jpeg`. JPEG quality ranges from 0 through 100. `wait_ms` adds a
+page and `frame.capture` targets the rendered frame rectangle. The path suffix
+selects PNG or JPEG. Set `format` to `png` or `jpeg` for a path without an image
+suffix. A format that conflicts with the suffix raises `ValueError`. JPEG quality
+ranges from 0 through 100. `wait_ms` adds a
 bounded delay before capture and defaults to 100 milliseconds.
-`frame.capture.screenshot()` accepts path, output directory, format, quality,
-and paint-delay options. It clips the visible rectangle through enclosing
-frames and overflow containers. Use the owning page for selector, full-page,
-annotated, or PDF capture. Rotated, skewed, reflected, and three-dimensional
+`frame.capture.screenshot()` clips the visible rectangle through enclosing
+frames and overflow containers. Pass `selector` to capture one element in the
+frame. Use the owning page for full-page or PDF capture. Rotated, skewed, reflected, and three-dimensional
 frame transforms raise `BrowserError`.
 
 `Screenshot.content()` returns image bytes, MIME type, and the source path.
@@ -151,7 +152,31 @@ diff = baseline.diff()
 print(diff.changed, diff.additions, diff.removals)
 ```
 
-`Snapshot.diff()` captures the current page with the baseline's `SnapshotSpec` and compares origin plus accessibility text. Use `browser.diff.snapshot(baseline_text_or_path, selector=..., compact=..., max_depth=...)` when the baseline is text or a file and the new capture needs explicit options.
+`Snapshot.diff()` captures the current page with the baseline's `SnapshotSpec` and compares origin plus accessibility text. 
+Compare with a file from an earlier run through `browser.diff`:
+
+```python
+from pathlib import Path
+
+Path("baseline.txt").write_text(browser.page.observe().text)
+shot = browser.page.capture.screenshot("baseline.png")
+
+# Perform work that can change the page.
+tree = browser.diff.snapshot("baseline.txt")
+pixels = browser.diff.screenshot(shot.path, output="changes.png")
+print(tree.changed, pixels.mismatch_percentage)
+```
+
+`diff.snapshot(path, spec=...)` captures with `SnapshotSpec()` by default. Pass the spec the baseline was captured with. Without a path, the engine compares with the tab's most recent snapshot and repeats its options. `BrowserError.code` is `no_baseline` when the tab has no earlier snapshot, `baseline_mismatch` when `spec` names an option that snapshot did not use or it came from another frame, and `file_not_found` for a missing file.
+
+`diff.screenshot()` compares pixels with a PNG or JPEG file. `threshold` sets the color distance a pixel may differ by. `output` receives an image that marks the different pixels. `ScreenshotDiff.path` is `None` when the images match or have different dimensions.
+
+`diff.url()` opens two URLs in the active tab, compares their accessibility trees, and leaves the tab on the second URL:
+
+```python
+pages = browser.diff.url("https://example.com", "https://example.org", screenshot=True)
+print(pages.snapshot.changed, pages.screenshot.matched)
+```
 
 ## Wait for a download
 

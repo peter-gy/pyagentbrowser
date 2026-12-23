@@ -42,19 +42,35 @@ target or the current active target.
 
 `tabs.new()` always creates a tab and forwards its optional URL as given. `tabs.open()` normalizes host-like URLs and can reuse a label. `wait_until` applies when a labeled tab is reused and navigated. Newly created tabs return after the native creation action, so wait on the required page state explicitly.
 
+## Choose how a tab runs in the background
+
+A browser throttles timers and rendering in tabs behind the active one. `tabs.keep()` changes that for one tab:
+
+```python
+browser.tabs.open("https://example.com/feed", label="feed")
+browser.tabs.open("https://example.com/report", label="report")
+
+browser.tabs.keep("live", label="feed")
+print([(tab.label, tab.keep) for tab in browser.tabs.list()])
+```
+
+`live` keeps full speed, `throttled` restores the browser default, and `frozen` pauses the page. A frozen tab resumes when a command runs on it. Switch to another tab before freezing one, because the active tab cannot be frozen. Background control needs a Chrome DevTools Protocol browser. `TabInfo.keep` is `None` on other engines.
+
 ## Pin a tab in an attached browser
 
 ```python
-from agentbrowser import Browser, CDPTarget, SessionOptions
+from agentbrowser import Browser, SessionOptions
 
 session = SessionOptions(session_id="report-agent", pin_tab=True)
 
-with Browser.attach(CDPTarget(port=9222), session=session) as browser:
+with Browser.attach(9222, session=session) as browser:
     report = browser.tabs.open("https://example.com/report", label="report")
     print(report.target_id)
 ```
 
 The named session restores its page target binding across native restarts. A target closed by another client raises `BrowserError` with `code="tab_gone"`. Recovery data contains the target ID and can contain a sanitized last URL.
+
+`tabs.list()` includes tabs that another live session pinned. `tabs.switch()`, `tabs.close()`, and `tabs.keep()` on such a tab raise `BrowserError` with a message that starts with `tab_locked` and names the owning session.
 
 ## Choose a persistence model
 

@@ -18,15 +18,22 @@ from agentbrowser import Browser, LaunchOptions, SessionOptions
 | API | Contract |
 | --- | --- |
 | `Browser(*, session=None)` | Create a lazy controller. The first browser-dependent operation launches a local browser. |
-| `Browser.launch(options=None, *, session=None)` | Launch a local browser and return an active controller. |
-| `Browser.attach(target, *, launch=None, session=None)` | Connect to one browser debugging endpoint and select a responsive tab. |
+| `Browser.launch(options=None, *, session=None)` | Launch a local browser or provider and return an active controller. |
+| `Browser.attach(endpoint, *, headers=None, capabilities=None, launch=None, session=None)` | Connect to one running browser and select a responsive tab. |
 | `AsyncBrowser(...)` | Create the asynchronous lazy controller. |
 | `await AsyncBrowser.launch(...)` | Launch before returning the asynchronous controller. |
 | `await AsyncBrowser.attach(...)` | Attach before returning the asynchronous controller. |
 
-`Browser.launch()` raises `BrowserInstallError` when browser preparation fails and `BrowserError` when native launch fails.
+`Browser.launch()` raises `BrowserInstallError` when browser preparation fails, `EngineUnavailableError` when the engine, driver, or provider cannot start, and `BrowserError` for other launch failures.
 
-`Browser.attach()` accepts `agentbrowser.CDPTarget` with exactly one port or WebSocket URL. If every available renderer is discarded, attachment attempts to reactivate the first tab before failing.
+| `attach()` argument | Contract |
+| --- | --- |
+| `endpoint` | A port on this machine from 1 through 65535, or an `http`, `https`, `ws`, or `wss` URL. |
+| `headers` | HTTP headers for the connection, such as `Authorization`. The engine sends them only to the endpoint's origin. |
+| `capabilities` | W3C or vendor capabilities for a WebDriver server. |
+| `launch` | `LaunchOptions` that apply to a running browser. |
+
+The engine probes the endpoint for Chrome DevTools Protocol (CDP), WebDriver BiDi, and WebDriver Classic. On a CDP endpoint whose renderers are all discarded, attachment attempts to reactivate the first tab before failing. See [Engines and providers](/guides/engines#attach-to-a-running-browser).
 
 ## Lifecycle
 
@@ -70,15 +77,19 @@ function, frame, capture, scrolling, and geometry operations.
 | --- | --- | --- |
 | `headless` | `True` | Run a local browser without a visible window. |
 | `executable_path` | `None` | Select the executable for the chosen browser engine. |
-| `engine` | `None` | Select `chrome`, `lightpanda`, or `obscura`. Chrome is the default. |
+| `engine` | `None` | Select `chrome`, `firefox`, `lightpanda`, or `obscura`. Chrome is the default. |
 | `profile` | `None` | Use a browser profile directory. |
 | `storage_state` | `None` | Load serialized browser storage state during launch. |
 | `extensions` | `()` | Load extension paths. |
 | `proxy` | `None` | Accept a URL, `ProxyConfig`, or proxy mapping. |
 | `ca_cert` | `None` | Read a private proxy certificate authority from a filesystem path containing a Privacy-Enhanced Mail (PEM) bundle or Distinguished Encoding Rules (DER) certificate. |
-| `provider` | `None` | Select a built-in or configured external browser provider. |
+| `use_system_ca` | `False` | Trust the operating system's certificate store for provider API calls and endpoint connections. |
+| `provider` | `None` | Select a built-in provider or a configured plugin by name. |
+| `capabilities` | `None` | Add W3C or vendor capabilities to a provider's WebDriver session. |
+| `device` | `None` | Select a simulator or connected device by name for the `ios` provider. |
 | `color_scheme` | `None` | Set `dark`, `light`, or `no-preference`. |
 | `hide_scrollbars` | `None` | Control native scrollbar visibility. |
+| `smooth_scrolling` | `None` | Inherit native behavior, which turns smooth scrolling off. `True` keeps the browser's scroll animation. |
 | `webgpu` | `None` | Inherit native behavior. `True` enables the local [WebGPU](https://www.w3.org/TR/webgpu/) graphics and compute preset. |
 | `webmcp` | `None` | Inherit native behavior. `False` disables the local Chrome WebMCP integration. |
 | `no_xvfb` | `None` | Inherit native behavior. `True` disables [Xvfb](https://www.x.org/releases/current/doc/man/man1/Xvfb.1.xhtml), the virtual X display used for headed Linux launches. |
@@ -89,15 +100,17 @@ function, frame, capture, scrolling, and geometry operations.
 | `download_path` | `None` | Set the default download directory. |
 | `capture` | `()` | Record the session for [saved flows](/guides/flows). `"flow"` is the supported mode. |
 
-Pass sequences for `extensions`, `args`, and `capture`. Scalar strings raise `TypeError`. An unknown capture mode raises `ValueError`.
+Pass sequences for `extensions`, `args`, and `capture`. Scalar strings raise `TypeError`. An unknown engine or capture mode raises `ValueError`. `agentbrowser.BrowserEngine` is the `Literal` type of the engine names.
 
-`ca_cert` requires a local Chrome engine on Linux. It conflicts with browser profiles, `ignore_https_errors`, CDP attachment, and provider connections. The host needs `certutil` from `libnss3-tools` on Debian or Ubuntu, or `nss-tools` on RPM Linux.
+A combination the selected browser cannot honor raises `ValueError` before anything starts. See [the option rules for each engine](/guides/engines#choose-an-engine).
 
-WebGPU and `no_xvfb=True` apply to local launches. External endpoints and provider connections reject those settings.
+On a local launch, `ca_cert` requires Chrome on Linux and conflicts with browser profiles. With a provider, it applies to the engine's connections on every platform. It conflicts with `ignore_https_errors` and attachment. For a local launch, the host needs `certutil` from `libnss3-tools` on Debian or Ubuntu, or `nss-tools` on RPM Linux.
 
-Built-in providers are `browserbase`, `browserless`, `browser-use` or `browseruse`, `kernel`, `agentcore`, `ios`, and `safari`. A configured browser-provider plugin can supply another name. Provider sessions require their service credentials, network access, and platform setup. Use the [upstream provider configuration](https://agent-browser.dev/configuration) for the engine version reported by `agentbrowser.__agent_browser_version__`.
+WebGPU and `no_xvfb=True` apply to local launches. Providers reject those settings.
 
-When attaching, `CDPTarget` supplies the endpoint and `launch` supplies remaining browser settings. Attachment rejects `ca_cert`, WebGPU, `no_xvfb=True`, and session domain containment. The engine ignores profiles, extensions, executable paths, and browser arguments on an attached session, because they configure a local process.
+Built-in providers are `browserbase`, `browserless`, `browser-use` or `browseruse`, `kernel`, `agentcore`, `ios`, `safari`, and `ladybird`. `capabilities` requires a provider, and `device` requires `ios`. A configured browser-provider plugin can supply another name. Provider sessions require their service credentials, network access, and platform setup. Use the [upstream provider configuration](https://agent-browser.dev/configuration) for the engine version reported by `agentbrowser.__agent_browser_version__`.
+
+When attaching, `launch` accepts `engine`, `user_agent`, `download_path`, `color_scheme`, `smooth_scrolling`, `ignore_https_errors`, `use_system_ca`, `webmcp`, and `capture`. Options that configure a local process or a provider raise `ValueError`, and so does `allowed_domains`. `engine="firefox"` requires the endpoint to be Firefox.
 
 [Lightpanda](https://lightpanda.io/) is a headless browser engine. Install its binary before selecting it. Profiles, storage-state launch, extensions, file access, headed mode, WebGPU, private CA import, and custom Chrome arguments are Chrome-specific. The [agent-browser Lightpanda guide](https://agent-browser.dev/engines/lightpanda) records its installation and current protocol coverage.
 
@@ -111,7 +124,7 @@ When attaching, `CDPTarget` supplies the endpoint and `launch` supplies remainin
 | `restore` | `None` | Configure keyed restore persistence. |
 | `namespace` | `None` | Separate native control and saved-state paths. |
 | `timeout` | `15.0` | Set the default timeout in seconds. `None` disables it. |
-| `allowed_domains` | `()` | Restrict exact hosts and wildcard suffixes. |
+| `allowed_domains` | `None` | Restrict exact hosts and wildcard suffixes. `None` runs without containment. |
 | `action_policy` | `None` | Load a JSON policy with exact native action names. |
 | `confirm_actions` | `()` | Request confirmation for exact native action names. |
 | `auto_dialogs` | `True` | Enable automatic JavaScript dialog handling. |
@@ -120,7 +133,9 @@ When attaching, `CDPTarget` supplies the endpoint and `launch` supplies remainin
 
 The timeout must be non-negative. Domain and action entries must contain text. Sequence fields reject scalar strings.
 
-`allowed_domains` requires a fresh browser context. It conflicts with keyed restore, storage-state replay, profiles, CDP attachment, auto-connect, iOS or Safari providers, and browser arguments that can open pages before containment.
+A supplied `allowed_domains` sequence must name at least one domain. An empty sequence raises `ValueError`, and so does an `AGENT_BROWSER_ALLOWED_DOMAINS` variable that is set and lists no domain.
+
+`allowed_domains` requires a fresh browser context. It conflicts with keyed restore, storage-state replay, profiles, attachment, auto-connect, the `ios`, `safari`, and `ladybird` providers, and browser arguments that can open pages before containment. A provider plugin that connects straight to one page fails at launch with `BrowserError`.
 
 See [Safety model](/concepts/safety#confirm-selected-actions) for the policy schema, evaluation order, exact-name rule, and confirmation replay behavior.
 
@@ -140,12 +155,6 @@ RestoreOptions(
 The key accepts letters, numbers, hyphens, and underscores. `save` accepts `auto`, `always`, or `never`. `autosave_interval_ms` accepts a non-boolean integer from 0 through 18446744073709551615.
 
 The optional checks validate restored state through a URL pattern, page text, or JavaScript predicate.
-
-## `CDPTarget`
-
-`CDPTarget(url=None, port=None, auto_connect=True)` configures attachment to an existing browser. Pass exactly one URL or port. Ports range from 1 through 65535.
-
-This top-level configuration type differs from `agentbrowser.cdp.CDPTarget`, which is a direct page-target handle returned by `browser.cdp.target()`.
 
 ## `ProxyConfig`
 

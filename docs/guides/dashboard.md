@@ -44,6 +44,8 @@ with Browser.launch(session=session) as browser:
 
 Open the dashboard URL and select `research-agent`. The live viewport and activity feed update as Python sends actions.
 
+The dashboard server forwards the stream to its own page. The stream port accepts a browser connection only from its own loopback origin, so a page served from another local port receives HTTP 403. A client that sends no `Origin` header, such as a script on the same machine, can connect.
+
 `DashboardOptions.port=None` lets the engine choose an operating-system-assigned stream port. Port 0 requests the same ephemeral behavior explicitly. Explicit ports range from 1 through 65535. `cli_version` overrides the compatibility version written to discovery metadata. Its default is `AGENT_BROWSER_DASHBOARD_CLI_VERSION`, followed by the embedded engine version.
 
 Dashboard sessions require a `session_id` from 1 through 64 characters with no path separators or null character.

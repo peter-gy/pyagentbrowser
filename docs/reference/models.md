@@ -14,7 +14,10 @@ Public result models are frozen dataclasses unless this page states otherwise. M
 | `SnapshotSpec` | `selector`, `interactive`, `compact`, `max_depth`, and `urls` define one accessibility capture. |
 | `Snapshot` | `text`, `origin`, `url`, `spec`, `refs`, `generation`, and `raw`, plus ref lookup, refresh, and diff operations. |
 | `Ref` | Snapshot-scoped `id`, selector, role, name, hint, source snapshot, document, and native metadata. |
-| `ActionResult` | `action`, `target`, `before`, `after`, and `diff` for one completed ref mutation. |
+| `ActionResult` | `action`, `target`, `before`, `after`, `diff`, and optional `observation` for one completed ref mutation. |
+| `Observation` | Optional `network`, `page_errors`, `skipped` reason, `error`, `warning`, and raw data for a mutation run with `observe=True`. |
+| `ObservedNetwork` | `settled`, `waited_ms`, `requests` count, the first five `pending` and `failed` requests, `pending_more`, and `failed_more`. |
+| `ObservedRequest` | `method`, `url` without its query, and `status` or `error` for a failure. |
 | `SnapshotDiff` | Unified `text`, addition, removal, and unchanged counts, `changed`, and raw source values. |
 | `Wait` | One post-action text, URL, load, or ordered combined condition. |
 
@@ -47,16 +50,18 @@ or the explicit fields when a code-mode task needs their complete content.
 
 ### `Ref`
 
-Every mutation returns `ActionResult` and accepts an optional `wait` condition.
+Every mutation returns `ActionResult` and accepts an optional `wait` condition. Every mutation except `focus()` also accepts `observe=False`.
 
 | Method | Contract |
 | --- | --- |
-| `click(*, button="left", click_count=1, new_tab=False, wait=None)` | Click with a mouse button and count. |
+| `click(*, button="left", modifiers=(), click_count=1, new_tab=False, wait=None, observe=False)` | Click with a mouse button, held modifiers, and count. `new_tab` opens the link URL in a new tab and takes no other pointer option. |
+| `dblclick(*, button="left", modifiers=(), wait=None, observe=False)` | Send two full clicks. |
 | `fill(value, *, wait=None)` | Replace a form value. |
 | `type(text, *, wait=None)` | Type text with input events. |
-| `select(value, *, wait=None)` | Select an option value. |
+| `select(*values, by=None, wait=None)` | Select options in a `<select>`, ARIA combobox, or listbox by value or label. `by` is `value` or `label`. |
 | `check(*, wait=None)`, `uncheck(*, wait=None)` | Change checked state. |
 | `hover(*, wait=None)`, `tap(*, wait=None)`, `focus(*, wait=None)` | Move or focus interaction. |
+| `upload(*files, wait=None)` | Set the files of a file input. |
 | `clear(*, wait=None)`, `scroll_into_view(*, wait=None)` | Clear a control or reveal the target. |
 | `text()` | Return text content. |
 | `inner_text()` | Return rendered text. |
@@ -83,9 +88,9 @@ Timeouts must be non-negative and use milliseconds. `Wait.all()` requires at lea
 
 ### `ActionResult` and `ActionTransitionError`
 
-`ActionResult(action, target, before, after, diff)` records a completed ref mutation and its evidence.
+`ActionResult(action, target, before, after, diff, observation)` records a completed ref mutation and its evidence.
 
-`ActionTransitionError` means the mutation completed before the `wait`, `snapshot`, or `diff` stage failed. It exposes `action`, `target`, `stage`, `before`, optional `after`, and `cause`.
+`ActionTransitionError` means the mutation completed before the `observation`, `wait`, `snapshot`, or `diff` stage failed. It exposes `action`, `target`, `stage`, `before`, optional `after`, `cause`, and optional `observation`.
 
 ## Page and artifact models
 
@@ -96,9 +101,12 @@ Timeouts must be non-negative and use milliseconds. `Wait.all()` requires at lea
 | `DocumentScope` | Page target, frame, URL, and evidence generation attached to a document operation. |
 | `ElementGeometry` | Document scope, selector, bounds, client size, scroll size, and overflow flags. |
 | `FrameLookupError` | `not_found`, `ambiguous`, `detached`, or `scope_mismatch` reason plus criteria and bounded frame candidates. |
+| `HistoryResult` | `url` reached by `page.back()` or `page.forward()`, and `refs_valid` for refs from an earlier snapshot of that document. |
 | `ScrollResult` | Document scope, container, before and after offsets, and derived movement state. |
 | `Screenshot` | File path, format, scope, annotations, raw capture data, bytes, image content, copying, image loading, and notebook display. |
 | `ScreenshotObservation` | Change state, revision, changed-pixel ratio, threshold, document scope, raw data, and an optional written `Screenshot`. |
+| `ScreenshotDiff` | `matched`, `mismatch_percentage`, `different_pixels`, `total_pixels`, `same_size`, optional diff image `path`, and raw data. |
+| `UrlDiff` | `before_url`, `after_url`, `snapshot` diff, optional `screenshot` diff, and raw data. |
 | `ConsoleMessage` | Console method type, rendered text, and JSON-serializable call arguments. |
 | `PageError` | Uncaught exception text with optional source URL, line, and column. |
 
@@ -131,21 +139,24 @@ the complete `Screenshot` when an image was written.
 | `CloseResult` | `closed`, restore status, save status, state path, save error, `unsaved_flow_steps`, and raw terminal data. |
 | `SessionStatus` | Native identity, socket path, background PID, browser launch state, page count, engine, compatibility, restore status, skipped restore origins, restore checks, save state, and raw data. |
 | `SessionId` | Derived session string, scope, source path, and hash. |
-| `TabInfo` | Native ID, URL, title, label, active state, stable target ID, and raw data. A tab from `tabs.new()` has an empty title when the engine creates it without navigating. |
+| `TabInfo` | Native ID, URL, title, label, active state, stable target ID, background mode `keep`, and raw data. A tab from `tabs.new()` has an empty title when the engine creates it without navigating. WebDriver engines leave the URL and title of inactive tabs empty. |
 | `TabSwitchResult` | Selected tab fields plus `revived` and `dialog_blocked`. |
 | `TabCloseResult` | Closed tab fields plus `closed` and `active_tab_revived`. |
 | `Cookie` | Name, value, domain, path, expiry in epoch seconds (`-1` for a session cookie), `http_only`, `secure`, `session`, optional same-site value, and raw data. |
+| `StateFile` | `filename`, `path`, `size` in bytes, `modified` UTC `datetime`, and `encrypted`. |
+| `StateFileDetails` | The `StateFile` fields, `cookie_count`, `origin_count`, and the saved `state` mapping with cookie and storage values. `repr()` omits `state`. |
+| `StateClearResult` | `deleted` file count and `skipped` paths, whose older file names also fit another restore key. |
 | `StateLoadResult` | Loaded state path and the saved origins whose Web Storage was skipped. |
 
-Restore status values are `load_failed`, `loaded`, `loaded_but_invalid`, `missing`, `not_configured`, and `pending`.
+Restore status values are `load_failed`, `loaded`, `loaded_but_invalid`, `missing`, `not_configured`, `pending`, and `skipped_ambiguous`. The last one means an older state file fits more than one restore key. `restore_status_detail` names the file. Load it with `state.load(path)` after confirming its owner.
 
-Save status values are `disabled`, `error`, `invalid_policy`, `no_browser`, `not_attempted`, `not_configured`, `saved`, and `skipped_restore_failed`.
+Save status values are `disabled`, `error`, `invalid_policy`, `no_browser`, `not_attempted`, `not_configured`, `saved`, `skipped_identity_unresolved`, and `skipped_restore_failed`.
 
 ## Network models
 
 | Model | Fields and contract |
 | --- | --- |
-| `NetworkRequest` | ID, URL, method, resource type, timestamp, request headers, optional status, response headers, MIME type, post data, response body, and raw data. `response_body` is set by `network.request()`. |
+| `NetworkRequest` | ID, URL, method, resource type, timestamp, request headers, optional status, response headers, MIME type, post data, response body, transport `error`, and raw data. `response_body` is set by `network.request()`. |
 | `RouteResponse` | Optional status, body, content type, headers, and CORS `allow_origin` for one registered response. |
 | `ProxyConfig` | Proxy server, bypass rules, username, and password. |
 
@@ -226,10 +237,13 @@ Catch SDK-owned failures through `AgentBrowserError`.
 | --- | --- |
 | `AgentBrowserError` | Catchable base for SDK-owned browser, evidence, installation, persistence, and direct CDP failures. |
 | `BrowserError` | Native failure or Python safety rejection. Exposes `action`, `response`, and structured `code`. |
+| `EngineUnavailableError` | The engine, driver, or provider cannot start. `code` names the [cause](/guides/engines#handle-a-missing-engine-or-an-unsupported-action). |
+| `UnsupportedActionError` | The browser's protocol does not implement `action`. |
 | `ConfirmationRequired` | Paused typed or checked action with its `policy_action` and a typed `pending` continuation. |
+| `FormRefusedError` | A form control refused an action and kept its value. Exposes `reason` and the available `options` as `SelectOption(value, label)`. |
 | `StaleRefError` | Expired synchronous ref with `refresh()`. |
 | `AsyncStaleRefError` | Expired asynchronous ref with awaitable `refresh()`. |
-| `ActionTransitionError` | Mutation completed, then its wait, snapshot, or diff stage failed. |
+| `ActionTransitionError` | Mutation completed, then its observation, wait, snapshot, or diff stage failed. |
 | `NativeParseError` | A native payload missed a field or shape required by a typed model. |
 | `FlowRunError` | The site stopped a saved-flow run. Exposes `status`, `flow`, `step`, `http_status`, and `retry_after`. |
 | `BrowserInstallError` | Browser discovery or installation failed. |
@@ -252,7 +266,7 @@ Direct protocol errors live in `agentbrowser.cdp`:
 
 Standard Python exceptions also define public contracts. Invalid options raise `TypeError` or `ValueError`. Operations after close raise `RuntimeError`. Missing optional image or WebSocket dependencies raise `ImportError`. Async close can raise `TimeoutError`.
 
-`BrowserError`, `NativeParseError`, `ActionTransitionError`, `BrowserInstallError`, `RestoreSaveError`, and `CDPError` inherit from `AgentBrowserError`. `ConfirmationRequired` and `FlowRunError` inherit from `BrowserError`. Stale ref errors also inherit from `BrowserError`.
+`BrowserError`, `NativeParseError`, `ActionTransitionError`, `BrowserInstallError`, `RestoreSaveError`, and `CDPError` inherit from `AgentBrowserError`. `ConfirmationRequired`, `EngineUnavailableError`, `UnsupportedActionError`, `FormRefusedError`, and `FlowRunError` inherit from `BrowserError`. Stale ref errors also inherit from `BrowserError`.
 
 ## Embedded skill models
 

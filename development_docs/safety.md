@@ -32,13 +32,11 @@ explicit unsafe flag.
 
 ## Native containment
 
-The native engine receives allowed domains, the action-policy path, and exact confirmation action names. The browser-level domain filter enforces requests that page scripts can initiate before Python observes them.
+The native engine receives allowed domains, the action-policy path, and the confirmation entries. It owns the mapping from an entry to actions and categories (`ACTION_CATEGORIES` in `policy.rs`) and the names each command is checked under (`policy_actions_for_command` in `actions.rs`). Python forwards entries unchanged and reports the action name the engine asked about. The browser-level domain filter enforces requests that page scripts can initiate before Python observes them.
 
 A raw native `launch` cannot change an active allowlist. A successful `launch` on a session without an allowlist can adopt one.
 
-Upstream checks a semantic locator command (`getbyrole` and its siblings, and `nth`) under the locator's name alone. The adapter adds the action the command performs on its match, so a `click`, `fill`, `check`, `hover`, or `gettext` rule covers the action however the command names its target.
-
-The engine accepts settings from a `settings` patch on any command, from the `launch` envelope, and from each command a saved flow replays. It applies them before its policy gates. The adapter authorizes every planned change where the engine applies it. A change to `action-policy` or `confirm-actions` fails with `code: "security_settings"`, and so does a change to `allowed-domains` on a session that has a list. A session without allowed domains can adopt a list. The security settings come from `EngineOptions` at construction and stay in process memory.
+The engine accepts settings from a `settings` patch on any command and from the `launch` envelope. A saved-flow replay sends only the interaction fields of each recorded command. It applies them before its policy gates. The adapter authorizes every planned change where the engine applies it. A change to `action-policy` or `confirm-actions` fails with `code: "security_settings"`, and so does a change to `allowed-domains` on a session that has a list. A session without allowed domains can adopt a list. The security settings come from `EngineOptions` at construction and stay in process memory.
 
 ## Confirmation replay
 

@@ -61,10 +61,12 @@ with Browser.launch() as browser:
 
 Tool names can repeat across frames. Pass the selected tool's `frame_id` to bind the call to its page context.
 
+Compare a tool's `origin` with the page you opened before invoking it. A tool registered by a cross-origin iframe reports that frame's origin.
+
 ## Inspect availability after navigation
 
-Raw navigation data includes `webmcp` when the enabled Chrome integration finds
-allowed page tools within its bounded discovery window:
+Raw response data includes `webmcp` when the engine first finds page tools and
+each time the catalog changes:
 
 ```python
 from agentbrowser import Browser
@@ -74,9 +76,11 @@ with Browser.launch() as browser:
     print(navigation.get("webmcp"))
 ```
 
-The field reports `experimental`, `available`, and `toolCount`. An absent field
-can mean the page registers its tools later. Call `browser.webmcp.list()` after
-the page is ready to discover those tools.
+The field reports `available`, `toolCount`, the top-level `pageOrigin`, and brief
+`tools` entries with a name, description, origin, and frame ID. An absent field
+means the catalog has not changed, or that the page registers its tools later.
+Call `browser.webmcp.list()` after the page is ready to read the complete
+catalog with input schemas.
 
 ## Detach from long-running work
 
@@ -95,6 +99,6 @@ result = browser.webmcp.result(invocation.invocation_id)
 
 Call `cancel(invocation_id)` to request cancellation. `WebMCPInvocation` reports pending, completed, canceled, failed, or timed-out state, plus duration, output, truncation, and error details.
 
-WebMCP availability depends on the selected browser engine and build. Unsupported browsers raise `BrowserError`.
+WebMCP availability depends on the selected browser engine and build. Unsupported browsers raise `BrowserError` with `code="webmcp_unsupported"`.
 
 See [Capability namespaces](/reference/namespaces#browserwebmcp) and [Models and errors](/reference/models#webmcp-models) for exact contracts.

@@ -32,7 +32,7 @@ with Browser.launch() as browser:
     print(result.diff.changed)
 ```
 
-Ref mutations include `click`, `fill`, `type`, `select`, `check`, `uncheck`, `hover`, `tap`, `focus`, `clear`, and `scroll_into_view`. Ref reads include text, inner text, input value, attributes, and visible, enabled, or checked state.
+Ref mutations include `click`, `dblclick`, `fill`, `type`, `select`, `check`, `uncheck`, `upload`, `hover`, `tap`, `focus`, `clear`, and `scroll_into_view`. Ref reads include text, inner text, input value, attributes, and visible, enabled, or checked state.
 
 Use `Wait.text`, `Wait.url`, or `Wait.loaded` for one condition. `Wait.all` applies several conditions in order after the mutation.
 
@@ -55,6 +55,74 @@ with Browser.launch() as browser:
 ```
 
 Query factories cover CSS selectors, XPath expressions, accessible roles, visible text, labels, placeholders, alternative text, title attributes, and test IDs. Query mutations return the query for chaining.
+
+## Click with another button or held keys
+
+```python
+with Browser.launch() as browser:
+    browser.page.set_content("""
+        <button oncontextmenu="document.title = 'Menu'">Report</button>
+        <script>
+          document.querySelector("button").ondblclick = event => {
+            document.title = event.shiftKey ? "Shift" : "Plain";
+          };
+        </script>
+    """)
+    report = browser.page.find.role("button", name="Report")
+
+    report.click(button="right")
+    print(browser.page.title())  # Menu
+
+    report.dblclick(modifiers=("Shift",))
+    print(browser.page.title())  # Shift
+```
+
+Queries and refs accept the same `button` and `modifiers` options. Buttons are `left`, `right`, `middle`, `back`, and `forward`. Modifiers are `Alt`, `Control`, `Meta`, and `Shift`. `dblclick()` sends two full clicks, so the page receives `click`, `click`, and `dblclick`. `Ref.click()` also accepts `click_count`, where `3` selects a paragraph, and `new_tab=True`, which opens a link's URL in a new tab.
+
+## Fill forms and handle refusals
+
+`Ref.select()` works on a `<select>` element and on an ARIA combobox or listbox. Each value matches an option value or a visible label. Pass `by="value"` or `by="label"` when one string matches both.
+
+```python
+from agentbrowser import Browser, FormRefusedError
+
+with Browser.launch() as browser:
+    browser.page.set_content("""
+        <label>Plan <select><option value="f">Free<option value="p">Pro</select></label>
+    """)
+    plan = browser.page.observe().one(role="combobox", name="Plan")
+
+    plan.select("Pro", by="label")
+    print(plan.input_value())  # p
+
+    try:
+        plan.select("Gold")
+    except FormRefusedError as error:
+        print(error.reason)  # option_not_found
+        print([option.label for option in error.options])  # ['Free', 'Pro']
+```
+
+`fill`, `type`, `select`, `check`, and `uncheck` inspect the control first. When they raise `FormRefusedError`, the control keeps its value. `reason` is one of:
+
+| Reason | Cause |
+| --- | --- |
+| `not_editable` | The element takes no text, or `select` targets something other than a select, combobox, or listbox. |
+| `read_only`, `disabled` | The control or the matched option rejects changes. |
+| `not_checkable` | The element is not a checkbox or radio, or the action would uncheck a radio. |
+| `option_not_found` | No option matched. `error.options` lists the available values and labels, which are page content. |
+| `ambiguous` | A string matched options with different values. Pass `by`. |
+| `not_multiple` | Several values were passed to a single-choice `<select>`. |
+| `malformed_value` | A date, time, color, or range input rejected the value. |
+
+An accepted value that the page then rewrites or truncates emits an `EngineWarning`.
+
+## Upload files
+
+```python
+browser.page.upload("input[type=file]", "report.csv", "notes.txt")
+```
+
+Relative paths resolve against the Python process working directory. Use `Ref.upload()` when a snapshot shows the file input. A missing file raises `BrowserError` with `code="file_not_found"`, and another kind of element raises `code="not_file_input"`. A browser on another machine reads the path on its own host, so a file missing locally emits an `EngineWarning` there.
 
 ## Wait on observable state
 
@@ -80,7 +148,16 @@ browser.clipboard.write("copied by pyagentbrowser")
 browser.clipboard.paste()
 ```
 
-The keyboard and mouse namespaces also expose low-level down, up, and dispatch operations.
+Hold a modifier across several operations with `down()` and `up()`:
+
+```python
+browser.keyboard.down("Shift")
+browser.keyboard.press("ArrowRight")
+browser.keyboard.press("ArrowRight")
+browser.keyboard.up("Shift")
+```
+
+A held modifier applies to later `browser.keyboard` and `browser.mouse` input. Pass `modifiers` to an element click. `keyboard.dispatch()` and `mouse.dispatch()` send one event with exactly the fields you pass.
 
 ## Inject scripts and styles
 
@@ -134,6 +211,12 @@ print(movement.before.y, movement.after.y, movement.moved)
 `ScrollResult` identifies the document scope and reports the selected
 container's offsets before and after the mutation.
 Pass `selector="#results"` to measure a scrollable element inside the document.
+The scroll jumps to its target on pages that set `scroll-behavior: smooth`, so
+`after` is the final position.
+
+Clicks, key presses, and wheel input wait for the scrolling they start. When a
+page is still moving after three seconds, the action succeeds and emits an
+`EngineWarning`. Capture a new snapshot before relying on positions.
 
 ## Emulate the browser environment
 

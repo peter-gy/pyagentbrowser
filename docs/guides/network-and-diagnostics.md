@@ -59,7 +59,7 @@ for request in browser.network.requests(method="GET", status=200):
 browser.network.clear_requests()
 ```
 
-Capture starts with the first `requests()` call. Filters include URL substring, resource type, method, and status. Each `NetworkRequest` carries request headers, response status and headers, and MIME type. `request(id)` adds the response body. `clear_requests()` empties the capture buffer. `network.credentials()` sets HTTP authentication credentials.
+Capture starts with the first `requests()` call. Filters include URL substring, resource type, method, and status. Each `NetworkRequest` carries request headers, response status and headers, and MIME type. `request(id)` adds the response body. A request that ended without a response has `status=None` and an `error` such as `net::ERR_CONNECTION_REFUSED`. `clear_requests()` empties the capture buffer. `network.credentials()` sets HTTP authentication credentials.
 
 ## Record an HTTP Archive
 
@@ -76,6 +76,8 @@ print(har_path)
 
 `content="text"` embeds text-like bodies up to 2 MiB each. `"all"` also embeds binary bodies as base64. `"none"` records metadata. One recording can embed up to 64 MiB.
 
+`har_stop()` raises `BrowserError` with `code="no_har_recording"` when no recording is active.
+
 HAR files can contain cookies, authorization headers, request data, and response bodies.
 
 ## Read browser diagnostics
@@ -91,7 +93,7 @@ browser.diagnostics.clear_errors()
 vitals = browser.diagnostics.vitals()
 ```
 
-`console()` returns `ConsoleMessage` records and `errors()` returns `PageError` records for uncaught exceptions. The clear methods empty each buffer, so a later read reports only new output.
+`console()` returns `ConsoleMessage` records and `errors()` returns `PageError` records for uncaught exceptions. Both include output from iframes on the active tab. The clear methods empty each buffer, so a later read reports only new output. Each buffer keeps the latest 1,000 entries, and less when they reach about 8 MiB.
 
 `diagnostics.vitals()` reloads the active page, waits three seconds for layout shifts and React effects, and returns a raw mapping. Time to First Byte (TTFB), First Contentful Paint (FCP), Interaction to Next Paint (INP), hydration, phase, and component timing values use milliseconds. Largest Contentful Paint (LCP) contains start time, rendered size, element name, and URL. Cumulative Layout Shift (CLS) contains a unitless score and layout-shift entries. The [web.dev metric guides](https://web.dev/explore/learn-core-web-vitals) explain how to interpret these metrics.
 
@@ -111,6 +113,22 @@ with Browser.launch() as browser:
 ```
 
 `diagnostics.react_tree(*, selector=None)` returns [React](https://react.dev/) component data exposed through that hook. Calling it in a session launched without the feature raises `BrowserError` with the required setup.
+
+## Tie requests and errors to one action
+
+Pass `observe=True` to a ref mutation to learn which requests it started and whether they failed:
+
+```python
+save = browser.page.observe().one(role="button", name="Save")
+result = save.click(observe=True)
+
+if result.observation.network is not None:
+    for request in result.observation.network.failed:
+        print(request.method, request.url, request.status or request.error)
+print(result.observation.page_errors)
+```
+
+See [Report what an action started](/concepts/evidence#report-what-an-action-started) for the wait bounds.
 
 ## Audit accessibility
 
