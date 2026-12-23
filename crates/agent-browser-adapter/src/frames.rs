@@ -30,6 +30,7 @@ fn collect(
     if id.is_empty() {
         return;
     }
+    let url = field("url") + &field("urlFragment");
     let parent = parent
         .map(str::to_owned)
         .or_else(|| tree["frame"]["parentId"].as_str().map(str::to_owned));
@@ -37,8 +38,8 @@ fn collect(
     match frames.iter_mut().find(|frame| frame.id == id) {
         Some(known) => {
             known.parent = known.parent.take().or(parent);
-            if !field("url").is_empty() {
-                known.url = field("url");
+            if !url.is_empty() {
+                known.url = url;
             }
             if !field("name").is_empty() {
                 known.name = field("name");
@@ -48,7 +49,7 @@ fn collect(
             id: id.clone(),
             parent,
             name: field("name"),
-            url: field("url"),
+            url,
             session: session.to_owned(),
         }),
     }
@@ -121,6 +122,21 @@ fn below(frames: &[Frame], root: &str) -> Vec<Value> {
         &mut listed,
     );
     listed
+}
+
+/// The URL of the document `frame` shows.
+pub(crate) async fn url(
+    client: &CdpClient,
+    top_session: &str,
+    iframe_sessions: &HashMap<String, String>,
+    frame: &str,
+) -> Result<String, String> {
+    page_frames(client, top_session, iframe_sessions)
+        .await?
+        .into_iter()
+        .find(|known| known.id == frame)
+        .map(|known| known.url)
+        .ok_or_else(|| detached(frame))
 }
 
 pub(crate) fn is_listing(action: &str, cmd: &Value) -> bool {

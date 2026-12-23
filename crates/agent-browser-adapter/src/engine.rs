@@ -22,6 +22,9 @@ pub struct EngineIdentity<'a> {
 
 impl Engine {
     pub fn new(options: &EngineOptions) -> Result<Self, String> {
+        // Provider calls and `read` trust what the environment names. Upstream
+        // reads it once per process.
+        crate::tls::configure_process_from_env();
         let context = EngineContext::new(options.namespace.clone());
         let state = {
             let _entered = context.enter();
@@ -57,10 +60,12 @@ impl Engine {
         crate::confirmation::dispatch(command, &mut self.state).await
     }
 
-    /// Expires refs after an interrupted dispatch whose page effects may have completed.
-    pub fn invalidate_refs(&mut self) -> u64 {
+    /// Expires refs after an interrupted dispatch whose page effects may have
+    /// completed, and reports the identity that dispatch left behind.
+    pub fn describe_interruption(&mut self, response: &mut Value) {
         self.state.ref_map.invalidate_all_documents();
-        self.state.ref_map.generation
+        let _entered = self.context.enter();
+        crate::scope::identify(response, &self.state);
     }
 
     pub async fn maintain(&mut self, autosave_interval_ms: u64) {
@@ -70,23 +75,24 @@ impl Engine {
             .await;
     }
 
+    /// The work upstream's daemon does between commands.
     async fn maintain_browser(&mut self, autosave_interval_ms: u64) {
-        let process_exited = self
-            .state
+        let state = &mut self.state;
+        let process_exited = state
             .browser
             .as_mut()
-            .map(native::browser::BrowserManager::has_process_exited)
+            .map(|browser| browser.has_process_exited())
+            .or_else(|| state.bidi.as_mut().map(|session| session.has_exited()))
+            .or_else(|| state.webdriver.as_mut().map(|session| session.has_exited()))
             .unwrap_or(false);
         if process_exited {
-            let _ = native::actions::close_current_browser(&mut self.state).await;
-        } else if self.state.browser.is_some() {
-            match self.state.drain_cdp_events_background().await {
+            let _ = native::actions::close_all_browser_backends(state).await;
+        } else if state.browser.is_some() || state.bidi.is_some() {
+            match state.drain_cdp_events_background().await {
                 Ok(()) => {
-                    native::actions::maybe_autosave_restore_state(
-                        &mut self.state,
-                        autosave_interval_ms,
-                    )
-                    .await
+                    native::actions::maybe_autosave_restore_state(state, autosave_interval_ms)
+                        .await;
+                    state.sync_firefox_live().await;
                 }
                 Err(error) => eprintln!("Failed to apply browser network controls: {error}"),
             }
@@ -126,5 +132,7 @@ impl Engine {
         let _ = self
             .execute(&json!({"id": "py-drop-shutdown", "action": INTERNAL_SHUTDOWN_ACTION}))
             .await;
+        let _entered = self.context.enter();
+        crate::pins::release(&self.state.session_id);
     }
 }

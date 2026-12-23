@@ -40,6 +40,58 @@ pub(crate) fn rewrite_state_module(out_dir: &Path, source: &Path) -> PathBuf {
     destination
 }
 
+/// Keeps an engine's attach record in memory.
+pub(crate) fn rewrite_attach_record_module(out_dir: &Path, source: &Path) -> PathBuf {
+    let destination = out_dir.join("agent_browser_attach_record.rs");
+    let mut contents = read_rewrite_source(source, "attach record file").feature("embedding");
+    for (name, signature, body) in [
+        (
+            "attach record load",
+            "pub fn load(session: &str) -> Result<Option<AttachVia>, String> {\n",
+            "    let _ = session;\n    return Ok(crate::context::attachment());\n",
+        ),
+        (
+            "attach record save",
+            "pub fn save(session: &str, via: &AttachVia) -> Result<(), String> {\n",
+            "    let _ = session;\n    crate::context::set_attachment(Some(via.clone()));\n    return Ok(());\n",
+        ),
+        (
+            "attach record clear",
+            "pub fn clear(session: &str) {\n",
+            "    let _ = session;\n    crate::context::set_attachment(None);\n    return;\n",
+        ),
+    ] {
+        contents = replace_once_named(
+            contents,
+            name,
+            signature,
+            &format!("#[allow(unreachable_code)]\n{signature}{body}"),
+        );
+    }
+    fs::write(destination.as_path(), contents).expect("failed to write generated attach record");
+    destination
+}
+
+/// Lets a pin held by an embedded engine keep other sessions off its tab.
+pub(crate) fn rewrite_tab_binding_module(out_dir: &Path, source: &Path) -> PathBuf {
+    let destination = out_dir.join("agent_browser_tab_binding.rs");
+    let contents = read_rewrite_source(source, "tab binding file").feature("embedding");
+    let contents = replace_once_named(
+        contents,
+        "pin owner marker",
+        "pub fn save(session: &str, binding: &TabBinding) -> Result<(), String> {\n",
+        "pub fn save(session: &str, binding: &TabBinding) -> Result<(), String> {\n    crate::pins::record(session, binding.pinned)?;\n",
+    );
+    let contents = replace_once_named(
+        contents,
+        "live pin owner",
+        "                .is_some_and(crate::connection::is_pid_alive)\n",
+        "                .is_some_and(crate::connection::is_pid_alive)\n                || crate::pins::is_held(session)\n",
+    );
+    fs::write(destination.as_path(), contents).expect("failed to write generated tab binding");
+    destination
+}
+
 pub(crate) fn rewrite_session_info_namespace(contents: Source) -> Source {
     replace_once_named(
         contents,

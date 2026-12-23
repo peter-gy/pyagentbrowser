@@ -45,9 +45,13 @@ Git submodule checkout.
 | Command scope         | Apply `_targetId`, `_frameId`, and `_refGeneration` after the policy gates on CDP, BiDi, and WebDriver, gate an implied tab switch as `tab_switch`, and report the resulting identity and failure codes | Document, tab, and Firefox integration tests |
 | Frame listing         | Answer `frame` with `list` with the frames below the selected page or frame | Document and Firefox integration tests |
 | Frame capture         | Clip a page screenshot to the selected frame and keep `ifChanged` baselines apart | Frame geometry integration tests |
-| Ref generation        | Number the main document whose refs are active, and restore the number with a Back/Forward Cache restore | Navigation and ref integration tests |
+| Frame waits           | Read the URL and load state of the selected frame, and refuse a network-idle wait in a frame | Document scope integration tests |
+| Ref generation        | Number the main document whose refs are active. Restore the number with the refs after a Back/Forward Cache restore, and on Chrome when a tab becomes active again | Navigation, ref, and document scope integration tests |
+| Ref identity          | Fail an SDK ref whose element was replaced, on CDP and BiDi | Frame geometry and Firefox integration tests |
+| Pinned tabs           | Mark a pin that this process holds, because upstream counts a pin only while a daemon is alive | Document scope integration tests |
+| Attach record         | Keep it in the engine's memory, so an engine leaves the file of a command line session alone | Document scope integration tests |
 | Semantic click        | Run the whole click command on a semantic locator's match, so `button`, `modifiers`, and `clickCount` apply | Document integration tests |
-| Session settings      | Build the settings from environment defaults, the environment connection target, and engine options, keep security settings in process memory, and refuse a planned change to them except a first allowed-domains list | Adapter smoke and native option tests       |
+| Session settings      | Build the settings from environment defaults, the environment connection target, and engine options, keep security settings in process memory, and refuse a planned change to them except a first allowed-domains list. Refuse a safety rule that names no action | Adapter smoke and native option tests       |
 | Engine context        | Send upstream's reads of the process namespace and of the selected frame to the engine the calling thread works for | Adapter smoke, native namespace, and namespace integration tests |
 | Tab binding           | Expose stable `targetId`                                                             | Tab and integration tests                   |
 | Stream response       | Preserve the success envelope expected by Python                                     | Native stream tests                         |

@@ -5,6 +5,7 @@ mod context;
 mod engine;
 mod frames;
 mod options;
+mod pins;
 mod scope;
 
 pub use context::EngineContext;
@@ -20,6 +21,7 @@ pub fn find_chrome_executable() -> Option<std::path::PathBuf> {
 }
 
 pub fn run_browser_install(with_deps: bool) {
+    tls::configure_process_from_env();
     install::run_install(with_deps);
 }
 

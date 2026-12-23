@@ -21,6 +21,8 @@ use std::{
     task::{Context, Poll},
 };
 
+use crate::native::attach_record::AttachVia;
+
 thread_local! {
     static ENTERED: RefCell<Option<EngineContext>> = const { RefCell::new(None) };
 }
@@ -75,6 +77,29 @@ pub(crate) fn set_strict_refs(strict: bool) {
     });
 }
 
+/// How this engine attached to a browser it did not launch. Upstream keeps the
+/// record on disk for a daemon that restarts. An engine keeps it for its own
+/// life, so it leaves the file of a command line session alone.
+pub(crate) fn attachment() -> Option<AttachVia> {
+    entered(|context| {
+        context
+            .attachment
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    })
+    .flatten()
+}
+
+pub(crate) fn set_attachment(via: Option<AttachVia>) {
+    entered(|context| {
+        *context
+            .attachment
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = via;
+    });
+}
+
 /// Whether the running command changed the active tab to reach its target.
 pub(crate) fn scope_switched() -> bool {
     entered(|context| context.selection.switched.load(Ordering::Relaxed)).unwrap_or(false)
@@ -96,11 +121,13 @@ struct Selection {
     switched: AtomicBool,
 }
 
-/// One engine's namespace and command selection. Clones share the selection.
+/// One engine's namespace, attachment, and command selection. Clones share the
+/// last two.
 #[derive(Clone, Debug, Default)]
 pub struct EngineContext {
     namespace: Option<String>,
     selection: Arc<Selection>,
+    attachment: Arc<Mutex<Option<AttachVia>>>,
 }
 
 impl EngineContext {
@@ -108,7 +135,7 @@ impl EngineContext {
     pub(crate) fn new(namespace: Option<String>) -> Self {
         Self {
             namespace,
-            selection: Arc::default(),
+            ..Self::default()
         }
     }
 

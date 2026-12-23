@@ -152,12 +152,15 @@ fn write_native_module(source_root: &Path, out_dir: &Path) -> PathBuf {
         require_file(&path);
         let module_path = match *name {
             "actions" => rewrite_actions_module(out_dir, &path),
+            "attach_record" => rewrite_attach_record_module(out_dir, &path),
             "bidi" => rewrite_bidi_module(out_dir, &path),
             "browser" => rewrite_browser_module(out_dir, &path),
             "element" => rewrite_element_module(out_dir, &path),
+            "page" => rewrite_page_module(out_dir, &path),
             "screenshot" => rewrite_screenshot_module(out_dir, &path),
             "state" => rewrite_state_module(out_dir, &path),
             "stream" => rewrite_stream_module(out_dir, &path),
+            "tab_binding" => rewrite_tab_binding_module(out_dir, &path),
             _ => path,
         };
         line(

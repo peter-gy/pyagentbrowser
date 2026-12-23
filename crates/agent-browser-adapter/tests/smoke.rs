@@ -452,6 +452,34 @@ async fn allowed_domains_option_that_lists_no_domain_is_rejected() {
     assert!(rejected.is_err_and(|error| error.contains("Allowed domains list is empty")));
 }
 
+#[test]
+fn safety_rules_that_name_no_action_are_rejected() {
+    let policies = TempDir::new().expect("policy dir should be created");
+    let policy = policies.path().join("policy.json");
+    std::fs::write(&policy, r#"{"default": "allow", "deny": ["navigte"]}"#).unwrap();
+    let options = |confirm: &[&str], policy: Option<&Path>| EngineOptions {
+        confirm_actions: Some(confirm.iter().map(|name| name.to_string()).collect()),
+        action_policy: policy.map(|path| path.to_string_lossy().into_owned()),
+        ..EngineOptions::default()
+    };
+
+    let misspelled = Engine::new(&options(&["clik"], None));
+    let misspelled_policy = Engine::new(&options(&[], Some(&policy)));
+    let named = Engine::new(&options(
+        &[
+            "Click",
+            "keyboard",
+            "tab_switch",
+            "plugin:cloud:browser.provider",
+        ],
+        None,
+    ));
+
+    assert!(misspelled.is_err_and(|error| error.contains("Did you mean 'click'?")));
+    assert!(misspelled_policy.is_err_and(|error| error.contains("Did you mean 'navigate'?")));
+    assert!(named.is_ok());
+}
+
 #[tokio::test]
 async fn expired_ref_generation_stops_a_command_before_its_action() {
     let mut state = engine(EngineOptions {
@@ -467,7 +495,7 @@ async fn expired_ref_generation_stops_a_command_before_its_action() {
     )
     .await;
     assert_success(&accepted);
-    state.invalidate_refs();
+    state.describe_interruption(&mut json!({}));
     let expired = run(
         &mut state,
         json!({"id": "old", "action": "session_info", "_refGeneration": generation}),

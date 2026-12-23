@@ -94,9 +94,8 @@ impl Session {
                 tokio::select! {
                     biased;
                     code = &mut interruption => {
-                        let generation = state.invalidate_refs();
                         let mut response = interrupted(code);
-                        response["refGeneration"] = json!(generation);
+                        state.describe_interruption(&mut response);
                         response
                     }
                     response = state.execute(command) => response,
