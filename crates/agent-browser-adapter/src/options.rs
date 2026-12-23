@@ -4,7 +4,10 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::{
-    native::{actions::DaemonState, policy::ActionPolicy, tab_binding},
+    native::{
+        actions::DaemonState, attach_record, network::ensure_allowed_domains_not_empty,
+        policy::ActionPolicy, tab_binding,
+    },
     session_settings::{Key, Running, SecurityView, Store, StoreError},
     validation::{is_valid_session_name, session_name_error},
 };
@@ -108,11 +111,16 @@ fn settings(options: &EngineOptions) -> Result<Running, String> {
     if let Some(confirm_actions) = &options.confirm_actions {
         settings.set(Key::ConfirmActions, Value::from(confirm_actions.join(",")));
     }
+    // `from_env` drops a list without a domain. Upstream's daemon refuses to
+    // start on one, because it would run without the containment it asks for.
+    let from_env = env::var("AGENT_BROWSER_ALLOWED_DOMAINS").ok();
+    if let Some(domains) = from_env.filter(|_| options.allowed_domains.is_none()) {
+        ensure_allowed_domains_not_empty(&[domains])?;
+    }
     if let Some(allowed_domains) = &options.allowed_domains {
-        settings.set(
-            Key::AllowedDomains,
-            Value::from(split_allowed_domains(allowed_domains)),
-        );
+        let domains = split_allowed_domains(allowed_domains);
+        ensure_allowed_domains_not_empty(&domains)?;
+        settings.set(Key::AllowedDomains, Value::from(domains));
     }
     if options.no_auto_dialog.unwrap_or(false) {
         settings.set(Key::NoAutoDialog, Value::Bool(true));
@@ -121,20 +129,28 @@ fn settings(options: &EngineOptions) -> Result<Running, String> {
 }
 
 pub(crate) fn configure(options: &EngineOptions) -> Result<DaemonState, String> {
-    let mut daemon = DaemonState::with_store(settings(options)?, Arc::new(ProcessStore));
+    let settings = settings(options)?;
+    let pin_tab = settings.pin_tab();
+    let mut daemon = DaemonState::with_store(settings, Arc::new(ProcessStore));
     if let Some(session) = &options.session {
         // The name becomes a file name in the socket directory.
         if !is_valid_session_name(session) {
             return Err(session_name_error(session));
         }
         daemon.session_id.clone_from(session);
-        // Upstream read the pin for the session the environment names.
-        daemon.pin_tab = daemon.settings.pin_tab()
+        // Upstream read the pin for the session the environment names, both as
+        // the setting and as the state.
+        let pinned = pin_tab
             || tab_binding::load(session)
                 .ok()
                 .flatten()
                 .is_some_and(|binding| binding.pinned);
+        daemon.settings.set(Key::PinTab, Value::Bool(pinned));
+        daemon.pin_tab = pinned;
     }
+    // The record tells a restarted daemon that its session was attached. The
+    // owning process names the connection when it constructs an engine.
+    attach_record::clear(&daemon.session_id);
     if options.restore_key.is_some() {
         daemon.restore_status = "pending".to_string();
     }

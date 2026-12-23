@@ -1,14 +1,14 @@
 include!(concat!(env!("OUT_DIR"), "/agent_browser_upstream.rs"));
 
 mod confirmation;
-mod documents;
-
+mod context;
 mod engine;
-mod namespace;
+mod frames;
 mod options;
+mod scope;
 
+pub use context::EngineContext;
 pub use engine::{Engine, EngineIdentity, INTERNAL_SHUTDOWN_ACTION};
-pub use namespace::Namespace;
 pub use options::EngineOptions;
 
 pub fn browser_cache_dir() -> std::path::PathBuf {
@@ -23,8 +23,8 @@ pub fn run_browser_install(with_deps: bool) {
     install::run_install(with_deps);
 }
 
-/// The directory that holds socket and session files for `namespace`.
-pub fn socket_dir(namespace: &Namespace) -> std::path::PathBuf {
-    let _entered = namespace.enter();
+/// The directory that holds the engine's socket and session files.
+pub fn socket_dir(context: &EngineContext) -> std::path::PathBuf {
+    let _entered = context.enter();
     connection::get_socket_dir()
 }

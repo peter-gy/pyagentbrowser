@@ -1,6 +1,6 @@
 [package]
 name = "agent-browser"
-version = "0.43.0"
+version = "0.45.1"
 edition = "2021"
 description = "Library adapter for the agent-browser upstream submodule"
 license = "Apache-2.0"
@@ -38,6 +38,8 @@ hex = "0.4"
 chrono = "0.4"
 urlencoding = "2"
 psl = "=2.1.246"
+encoding_rs = "0.8.35"
+tempfile = "3"
 rustls-native-certs = "0.8"
 webpki-roots = "0.26"
 
@@ -49,9 +51,6 @@ windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_System_
 
 [build-dependencies]
 agent-browser-build = { path = "../agent-browser-build" }
-
-[dev-dependencies]
-tempfile = "3"
 
 # Generated upstream modules compile in this crate, so it keeps the default lints.
 [lints]

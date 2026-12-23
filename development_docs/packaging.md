@@ -62,5 +62,5 @@ Inspect built binaries and archive members for checkout paths before accepting t
 Run `make package` after changing build inputs, bundled files, extras, ABI settings, license content, or source-distribution boundaries.
 
 Publication sequencing and exact-SHA release evidence belong to [Maintenance](maintenance.md).
-Build-time skill data, protocol schemas, provenance, and notices belong to
+Build-time skill data, provenance, and notices belong to
 [Embedded resources](embedded-resources.md).

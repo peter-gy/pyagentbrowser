@@ -1,7 +1,4 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 use crate::{generate, source::Source};
 
@@ -73,45 +70,15 @@ fn pinned_source_generates_an_attributed_patch_report() {
     let output = tempfile::tempdir().unwrap();
     let report = generate(&root, output.path()).unwrap();
     assert!(output.path().join("agent_browser_upstream.rs").is_file());
-    assert!(output.path().join("cdp_generated.rs").is_file());
     let scope = report
         .patches
         .iter()
-        .find(|patch| patch.name == "post-policy command scope")
+        .find(|patch| patch.name == "command scope")
         .unwrap();
     assert_eq!(scope.module, Path::new("cli/src/native/actions.rs"));
     assert_eq!(scope.feature, "documents");
     assert_eq!(scope.matches, 1);
-    assert!(report.inputs.contains(&root.join("cli/build.rs")));
     assert!(report
         .inputs
         .contains(&root.join("cli/src/native/recording-cursor.js")));
-}
-
-#[test]
-#[should_panic(expected = "failed to parse protocol")]
-fn malformed_protocol_schema_stops_generation() {
-    let pinned =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../third_party/agent-browser/cli");
-    let temporary = tempfile::tempdir().unwrap();
-    let protocol = temporary.path().join("cdp-protocol");
-    fs::create_dir(&protocol).unwrap();
-    fs::copy(pinned.join("build.rs"), temporary.path().join("build.rs")).unwrap();
-    fs::write(protocol.join("browser_protocol.json"), "{").unwrap();
-    fs::write(protocol.join("js_protocol.json"), "{\"domains\":[]}").unwrap();
-    crate::protocol::generate(&protocol, temporary.path());
-}
-
-#[test]
-#[should_panic(expected = "upstream protocol generator changed")]
-fn upstream_generator_changes_require_a_parity_audit() {
-    let temporary = tempfile::tempdir().unwrap();
-    let protocol = temporary.path().join("cdp-protocol");
-    fs::create_dir(&protocol).unwrap();
-    fs::write(
-        temporary.path().join("build.rs"),
-        "fn main() { generate_new_protocol(); }",
-    )
-    .unwrap();
-    crate::protocol::generate(&protocol, temporary.path());
 }

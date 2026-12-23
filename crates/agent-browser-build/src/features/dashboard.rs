@@ -94,6 +94,15 @@ pub(crate) fn rewrite_stream_module(out_dir: &Path, source: &Path) -> PathBuf {
     );
     contents = replace_once_named(
         contents,
+        "stream origin module",
+        "pub(crate) mod origin;\n",
+        &format!(
+            "#[path = \"{}\"]\npub(crate) mod origin;\n",
+            path_literal(&stream_dir.join("origin.rs"))
+        ),
+    );
+    contents = replace_once_named(
+        contents,
         "stream websocket module",
         "mod websocket;\n",
         &format!(
@@ -148,8 +157,9 @@ pub(crate) fn rewrite_stream_http_module(out_dir: &Path, source: &Path) -> PathB
                     ),
                 ),
             };
+            let cors_headers = api_cors_headers(&request);
             let response = format!(
-                "HTTP/1.1 {status}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n{CORS_HEADERS}\r\n",
+                "HTTP/1.1 {status}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n{cors_headers}\r\n",
                 resp_body.len()
             );
             let _ = stream.write_all(response.as_bytes()).await;
@@ -159,8 +169,9 @@ pub(crate) fn rewrite_stream_http_module(out_dir: &Path, source: &Path) -> PathB
 "##,
         r##"        if path == "/api/sessions" {
             let resp_body = r#"{"success":false,"error":"Session creation is not available from the pyagentbrowser SDK stream server"}"#;
+            let cors_headers = api_cors_headers(&request);
             let response = format!(
-                "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n{CORS_HEADERS}\r\n",
+                "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n{cors_headers}\r\n",
                 resp_body.len()
             );
             let _ = stream.write_all(response.as_bytes()).await;

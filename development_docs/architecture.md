@@ -89,8 +89,8 @@ defines partial failures and identity checks.
 | Owner | Responsibility |
 | --- | --- |
 | `crates/pyagentbrowser` | Python bindings, Tokio runtime, cancellation, maintenance scheduling, dashboard resources, and teardown |
-| `crates/agent-browser-adapter` | `Engine`, engine configuration, confirmation, and document behavior required by the SDK |
-| `crates/agent-browser-build` | Upstream module registry, feature transformations, protocol generation, and source audit reports |
+| `crates/agent-browser-adapter` | `Engine`, engine configuration, confirmation, and the page, frame, and ref scope of each command |
+| `crates/agent-browser-build` | Upstream module registry, feature transformations, and source audit reports |
 | `third_party/agent-browser` | Immutable pinned engine implementation |
 
 The extension depends on the adapter's owned `Engine` interface. Upstream

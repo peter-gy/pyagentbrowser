@@ -1,10 +1,5 @@
 use super::features::{
-    capture::*,
-    confirmation::*,
-    dashboard::*,
-    documents::{client::*, elements::*, frames::*, scope::*, waits::*},
-    embedding::*,
-    namespace::*,
+    capture::*, confirmation::*, dashboard::*, documents::*, embedding::*, namespace::*,
 };
 use super::source::{line, path_literal, read_rewrite_source, require_file};
 use std::{
@@ -13,14 +8,18 @@ use std::{
 };
 
 const ROOT_MODULES: &[(&str, &str)] = &[
+    ("admission", "admission.rs"),
     ("browser_security", "browser_security.rs"),
     ("ca_bundle", "ca_bundle.rs"),
     ("color", "color.rs"),
     ("commands", "commands.rs"),
     ("connection", "connection.rs"),
+    ("doctor", "doctor/mod.rs"),
     ("flags", "flags.rs"),
     ("install", "install.rs"),
+    ("output", "output.rs"),
     ("plugins", "plugins.rs"),
+    ("poppy", "poppy.rs"),
     ("read", "read.rs"),
     ("session_files", "session_files.rs"),
     ("session_settings", "session_settings/mod.rs"),
@@ -31,25 +30,40 @@ const ROOT_MODULES: &[(&str, &str)] = &[
 const NATIVE_MODULES: &[(&str, &str)] = &[
     ("a11y", "a11y/mod.rs"),
     ("actions", "actions.rs"),
+    ("attach_record", "attach_record.rs"),
     ("auth", "auth.rs"),
+    ("bidi", "bidi/mod.rs"),
     ("browser", "browser.rs"),
+    ("browser_process", "browser_process.rs"),
     ("cdp", "cdp/mod.rs"),
+    ("click_point", "click_point.rs"),
+    ("command_spec", "command_spec.rs"),
+    ("connect", "connect.rs"),
     ("cookies", "cookies.rs"),
     ("diff", "diff.rs"),
+    ("dom_walk", "dom_walk.rs"),
     ("downloads", "downloads.rs"),
     ("element", "element.rs"),
+    ("error_code", "error_code.rs"),
     ("flow", "flow/mod.rs"),
+    ("forms", "forms.rs"),
     ("inspect_server", "inspect_server.rs"),
     ("interaction", "interaction.rs"),
     ("network", "network.rs"),
+    ("observe", "observe.rs"),
+    ("page", "page.rs"),
+    ("page_commands", "page_commands.rs"),
+    ("pointer", "pointer.rs"),
     ("policy", "policy.rs"),
+    ("poppy", "poppy.rs"),
+    ("poppy_proxy", "poppy_proxy.rs"),
     ("providers", "providers.rs"),
     ("react", "react/mod.rs"),
     ("recording", "recording.rs"),
     ("screenshot", "screenshot.rs"),
+    ("scroll_settle", "scroll_settle.rs"),
     ("snapshot", "snapshot.rs"),
     ("state", "state.rs"),
-    ("storage", "storage.rs"),
     ("stream", "stream/mod.rs"),
     ("tab_binding", "tab_binding.rs"),
     ("tracing", "tracing.rs"),
@@ -57,7 +71,7 @@ const NATIVE_MODULES: &[(&str, &str)] = &[
     ("webmcp", "webmcp.rs"),
 ];
 
-const NATIVE_RESOURCES: &[&str] = &["recording-cursor.js"];
+const NATIVE_RESOURCES: &[&str] = &["recording-cursor.js", "scroll-settle.js"];
 
 pub(crate) fn write_upstream_modules(source_root: &Path, out_dir: &Path) {
     let native_module = write_native_module(source_root, out_dir);
@@ -138,11 +152,10 @@ fn write_native_module(source_root: &Path, out_dir: &Path) -> PathBuf {
         require_file(&path);
         let module_path = match *name {
             "actions" => rewrite_actions_module(out_dir, &path),
+            "bidi" => rewrite_bidi_module(out_dir, &path),
             "browser" => rewrite_browser_module(out_dir, &path),
-            "cdp" => rewrite_cdp_module(out_dir, &path),
             "element" => rewrite_element_module(out_dir, &path),
             "screenshot" => rewrite_screenshot_module(out_dir, &path),
-            "snapshot" => rewrite_snapshot_module(out_dir, &path),
             "state" => rewrite_state_module(out_dir, &path),
             "stream" => rewrite_stream_module(out_dir, &path),
             _ => path,
@@ -181,10 +194,9 @@ fn rewrite_actions_module(out_dir: &Path, source: &Path) -> PathBuf {
     let contents = read_rewrite_source(source, "actions file");
     let contents = rewrite_confirmation_handling(contents.feature("confirmation"));
     let contents = rewrite_session_info_namespace(contents.feature("namespace"));
-    let contents = rewrite_scoped_page_commands(contents.feature("documents"));
-    let contents = rewrite_frame_commands(contents);
-    let contents = rewrite_scoped_waits(contents);
-    let contents = rewrite_frame_capture(contents.feature("capture"));
+    let contents = rewrite_command_scope(contents.feature("documents"));
+    let contents = rewrite_semantic_click(contents);
+    let contents = rewrite_screenshot_baseline(contents.feature("capture"));
     let contents = rewrite_dashboard_streaming(contents.feature("dashboard"));
     let contents = rewrite_stream_result_success(contents);
     fs::write(destination.as_path(), contents).expect("failed to write generated actions file");

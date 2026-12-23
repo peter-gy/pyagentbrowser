@@ -343,8 +343,7 @@ async fn commands_cannot_replace_session_security_settings() {
     for command in [
         json!({"action": "session_info", "settings": {"confirm-actions": ""}}),
         json!({"action": "session_info", "settings": {"action-policy": "/tmp/permissive.json"}}),
-        json!({"action": "session_info", "settings": {"allowed-domains": []}}),
-        json!({"action": "launch", "allowedDomains": []}),
+        json!({"action": "session_info", "settings": {"allowed-domains": ["evil.example"]}}),
         json!({"action": "launch", "allowedDomains": "example.com,evil.example"}),
     ] {
         let response = run(&mut state, command.clone()).await;
@@ -354,6 +353,13 @@ async fn commands_cannot_replace_session_security_settings() {
             "{command}: {response}"
         );
     }
+
+    let emptied = run(
+        &mut state,
+        json!({"action": "session_info", "settings": {"allowed-domains": []}}),
+    )
+    .await;
+    assert_error_contains(&emptied, "Allowed domains list is empty");
 
     let gated = run(&mut state, json!({"id": "info", "action": "session_info"})).await;
     assert_eq!(
@@ -434,6 +440,52 @@ fn session_name_that_is_not_a_file_name_is_rejected() {
             "session {session:?} was accepted"
         );
     }
+}
+
+#[tokio::test]
+async fn allowed_domains_option_that_lists_no_domain_is_rejected() {
+    let rejected = Engine::new(&EngineOptions {
+        allowed_domains: Some(" , ".to_string()),
+        ..EngineOptions::default()
+    });
+
+    assert!(rejected.is_err_and(|error| error.contains("Allowed domains list is empty")));
+}
+
+#[tokio::test]
+async fn allowed_domains_environment_that_lists_no_domain_is_rejected() {
+    let _guard = EnvVarGuard::set_path("AGENT_BROWSER_ALLOWED_DOMAINS", Path::new(""));
+
+    let rejected = Engine::new(&EngineOptions::default());
+
+    assert!(rejected.is_err_and(|error| error.contains("Allowed domains list is empty")));
+}
+
+#[tokio::test]
+async fn expired_ref_generation_stops_a_command_before_its_action() {
+    let mut state = engine(EngineOptions {
+        session: Some("adapter-ref-generation".to_string()),
+        ..EngineOptions::default()
+    });
+    let current = run(&mut state, json!({"id": "info", "action": "session_info"})).await;
+    let generation = current["refGeneration"].as_u64().expect("a generation");
+
+    let accepted = run(
+        &mut state,
+        json!({"id": "same", "action": "session_info", "_refGeneration": generation}),
+    )
+    .await;
+    assert_success(&accepted);
+    state.invalidate_refs();
+    let expired = run(
+        &mut state,
+        json!({"id": "old", "action": "session_info", "_refGeneration": generation}),
+    )
+    .await;
+
+    assert_eq!(expired["code"], "stale_ref", "{expired}");
+    assert_eq!(expired["id"], "old");
+    assert_ne!(expired["refGeneration"], json!(generation));
 }
 
 #[tokio::test]

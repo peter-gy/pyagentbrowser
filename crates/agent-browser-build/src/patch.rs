@@ -18,13 +18,3 @@ pub(crate) fn replace_n_named(
 ) -> Source {
     contents.replace(name, expected, replacement, count, &[])
 }
-
-pub(crate) fn replace_after_named(
-    contents: Source,
-    name: &str,
-    expected: &str,
-    replacement: &str,
-    dependencies: &[&str],
-) -> Source {
-    contents.replace(name, expected, replacement, 1, dependencies)
-}

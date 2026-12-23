@@ -72,7 +72,7 @@ def test_source_drift_reports_failed_transformation(tmp_path: Path) -> None:
     assert live_state() == before
 
 
-@pytest.mark.parametrize("kind", ["dependencies", "modules", "generator"])
+@pytest.mark.parametrize("kind", ["dependencies", "modules", "build"])
 def test_upstream_inputs_require_explicit_review(tmp_path: Path, kind: str) -> None:
     candidate = tmp_path / "candidate"
     shutil.copytree(UPSTREAM / "cli", candidate / "cli")
@@ -85,11 +85,11 @@ def test_upstream_inputs_require_explicit_review(tmp_path: Path, kind: str) -> N
         (candidate / "cli/src/native/inspector.rs").write_text("pub fn inspect() {}\n")
     else:
         build = candidate / "cli/build.rs"
-        build.write_text(build.read_text() + "\nconst PROTOCOL_VERSION: u32 = 2;\n")
+        build.write_text(build.read_text() + "\nconst GENERATED_ASSETS: u32 = 2;\n")
     result = run_cli("--source", str(candidate))
     assert result.returncode == 1, result.stdout + result.stderr
     report = json.loads(result.stdout)
-    assert report["generation"]["success"] is (kind != "generator")
+    assert report["generation"]["success"] is True
     assert report["success"] is False
     assert report["review_required"] == [kind]
 

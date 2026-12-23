@@ -20,7 +20,7 @@ pub(crate) fn rewrite_connection_module(out_dir: &Path, source: &Path) -> PathBu
         contents,
         "connection namespace source",
         "    if let Ok(namespace) = env::var(\"AGENT_BROWSER_NAMESPACE\") {\n",
-        "    if let Some(namespace) = crate::namespace::current() {\n",
+        "    if let Some(namespace) = crate::context::namespace() {\n",
         2,
     );
     fs::write(destination.as_path(), contents).expect("failed to write generated connection file");
@@ -34,7 +34,7 @@ pub(crate) fn rewrite_state_module(out_dir: &Path, source: &Path) -> PathBuf {
         contents,
         "state namespace source",
         "    if let Ok(namespace) = std::env::var(\"AGENT_BROWSER_NAMESPACE\") {\n",
-        "    if let Some(namespace) = crate::namespace::current() {\n",
+        "    if let Some(namespace) = crate::context::namespace() {\n",
     );
     fs::write(destination.as_path(), contents).expect("failed to write generated state file");
     destination
@@ -45,6 +45,6 @@ pub(crate) fn rewrite_session_info_namespace(contents: Source) -> Source {
         contents,
         "session info namespace source",
         "        \"namespace\": env::var(\"AGENT_BROWSER_NAMESPACE\").ok(),\n",
-        "        \"namespace\": crate::namespace::current(),\n",
+        "        \"namespace\": crate::context::namespace(),\n",
     )
 }
