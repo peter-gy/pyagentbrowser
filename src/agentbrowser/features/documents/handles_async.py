@@ -7,8 +7,8 @@ from agentbrowser.contracts.connection import normalize_url
 from agentbrowser.contracts.decode import none, required_string
 from agentbrowser.execution.commands import AsyncExecutor, Command
 from agentbrowser.features.documents.base_async import _AsyncDocument
-from agentbrowser.features.documents.codec import read_result_from_data
-from agentbrowser.features.documents.models import LoadState
+from agentbrowser.features.documents.codec import history_result_from_data, read_result_from_data
+from agentbrowser.features.documents.models import HistoryResult, LoadState
 from agentbrowser.features.documents.params import read_params
 from agentbrowser.features.documents.read import ReadMode, ReadResult
 
@@ -116,13 +116,13 @@ class AsyncPage(_AsyncDocument):
             )
         )
 
-    async def back(self) -> None:
-        """Navigate back in history."""
-        await self._execute(Command("back", {}, decode=none))
+    async def back(self) -> HistoryResult:
+        """Navigate back in history and report whether earlier refs still work."""
+        return await self._execute(Command("back", {}, decode=history_result_from_data))
 
-    async def forward(self) -> None:
-        """Navigate forward in history."""
-        await self._execute(Command("forward", {}, decode=none))
+    async def forward(self) -> HistoryResult:
+        """Navigate forward in history and report whether earlier refs still work."""
+        return await self._execute(Command("forward", {}, decode=history_result_from_data))
 
     async def reload(self) -> None:
         """Reload the current page."""

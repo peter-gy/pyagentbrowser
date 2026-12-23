@@ -30,7 +30,10 @@ class CDPFrames:
 
 @dataclass(frozen=True, slots=True)
 class CDP:
-    """High-level Chrome DevTools Protocol helpers."""
+    """High-level Chrome DevTools Protocol helpers.
+
+    Operations raise `UnsupportedActionError` on a browser that uses another protocol.
+    """
 
     controller: Callable[[], CDPController]
     frames: CDPFrames = field(init=False)
@@ -102,7 +105,10 @@ class AsyncCDPFrames:
 
 @dataclass(frozen=True, slots=True)
 class AsyncCDP:
-    """Async high-level Chrome DevTools Protocol helpers."""
+    """Async high-level Chrome DevTools Protocol helpers.
+
+    Operations raise `UnsupportedActionError` on a browser that uses another protocol.
+    """
 
     controller: Callable[[], AsyncCDPController]
     frames: AsyncCDPFrames = field(init=False)

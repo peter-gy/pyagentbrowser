@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from shutil import copyfile
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from agentbrowser.contracts.images import ImageContent
 from agentbrowser.contracts.scope import DocumentScope
@@ -14,6 +14,9 @@ if TYPE_CHECKING:
     from PIL.Image import Image as PILImage
 else:
     PILImage = Any
+
+
+ScreenshotFormat = Literal["png", "jpeg"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,7 +51,7 @@ class Screenshot:
     path
         Path to the captured image file.
     format
-        Image format, such as `png` or `jpeg`.
+        Image format of the written file.
     annotations
         Native element annotations, if requested.
     raw
@@ -56,7 +59,7 @@ class Screenshot:
     """
 
     path: Path
-    format: str
+    format: ScreenshotFormat
     annotations: tuple[ScreenshotAnnotation, ...]
     raw: Mapping[str, Any]
     scope: DocumentScope | None = None
@@ -162,10 +165,5 @@ class ScreenshotObservation:
         return self.screenshot.path if self.screenshot is not None else None
 
 
-def _normalize_image_format(value: str) -> str:
-    normalized = value.lower()
-    return "jpeg" if normalized in {"jpg", "jpeg"} else normalized
-
-
-def _image_mime_type(format: str) -> str:
-    return f"image/{_normalize_image_format(format)}"
+def _image_mime_type(format: ScreenshotFormat) -> str:
+    return f"image/{format}"

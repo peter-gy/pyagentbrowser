@@ -8,23 +8,6 @@ from agentbrowser.features.documents.models import WaitSelectorState
 from agentbrowser.features.documents.read import ReadMode
 
 
-def scroll_params(
-    direction: str | None = None,
-    amount: float | None = None,
-    *,
-    selector: str | None = None,
-    x: float | None = None,
-    y: float | None = None,
-) -> dict[str, Any]:
-    return {
-        "direction": optional(direction),
-        "amount": optional(amount),
-        "selector": optional(selector),
-        "x": optional(x),
-        "y": optional(y),
-    }
-
-
 def wait_params(
     milliseconds: int | None = None,
     *,

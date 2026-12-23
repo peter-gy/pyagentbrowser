@@ -12,6 +12,7 @@ from agentbrowser.contracts.actions import (
     action_resets_cdp,
     action_sets_launched,
     response_browser_launched,
+    response_relaunched_browser,
 )
 from agentbrowser.contracts.protocol import BrowserResponse
 
@@ -77,7 +78,7 @@ class CommandState:
             self.launched = False
         if action_closes_browser(action):
             self.pending_invalidations.clear()
-        if action_resets_cdp(action):
+        if action_resets_cdp(action) or response_relaunched_browser(response):
             return "reset"
         if force_cdp_invalidation or action_invalidates_cdp(action, params):
             return "invalidate"

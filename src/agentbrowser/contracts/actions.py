@@ -16,6 +16,7 @@ CDP_INVALIDATING_ACTIONS = frozenset(
         "back",
         "forward",
         "reload",
+        "diff_url",
         "tab_new",
         "tab_switch",
         "tab_close",
@@ -66,6 +67,12 @@ def response_browser_launched(response: BrowserResponse) -> bool | None:
         return None
     browser_launched = effective_launch.get("browserLaunched")
     return browser_launched if isinstance(browser_launched, bool) else None
+
+
+def response_relaunched_browser(response: BrowserResponse) -> bool:
+    data = response_data_mapping(response)
+    lifecycle = data.get("lifecycle") if data is not None else None
+    return isinstance(lifecycle, Mapping) and lifecycle.get("relaunchedBrowser") is True
 
 
 def action_sets_launched(action: str) -> bool:

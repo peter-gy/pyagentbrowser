@@ -25,7 +25,7 @@ native session identity and lifecycle with
 `browser_agent.close("research")`.
 
 Open a supplied application URL with `browser.page.open(url)`. For an existing
-browser connection, use `Browser.attach(CDPTarget(...))` and select its page
+browser connection, use `Browser.attach(endpoint)` and select its page
 with `browser.tabs.switch(id=...)`.
 
 Task map:

@@ -8,7 +8,15 @@ from agentbrowser.contracts.decode import (
     required_bool,
     required_string,
 )
+from agentbrowser.features.documents.models import HistoryResult
 from agentbrowser.features.documents.read import ReadResult
+
+
+def history_result_from_data(data: Mapping[str, Any]) -> HistoryResult:
+    return HistoryResult(
+        url=required_string(data, "url", action="history"),
+        refs_valid=required_bool(data, "refsValid", action="history"),
+    )
 
 
 def read_result_from_data(data: Mapping[str, Any]) -> ReadResult:

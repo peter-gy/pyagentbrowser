@@ -40,6 +40,24 @@ class _AsyncInvalidationProbe:
         pass
 
 
+@pytest.mark.parametrize("relaunched", [True, False])
+def test_command_that_relaunches_the_browser_closes_direct_cdp(relaunched: bool) -> None:
+    lifecycle = {"relaunchedBrowser": relaunched, "effectiveLaunch": {"browserLaunched": True}}
+    native = ScriptedNative(
+        {
+            "title": {"title": "Ready", "lifecycle": lifecycle},
+            "__agent_browser_internal_shutdown": {},
+        }
+    )
+    with _browser(native) as browser:
+        probe = _InvalidationProbe()
+        browser._controller._cdp_controller = cast(Any, probe)
+
+        assert browser.page.title() == "Ready"
+
+        assert (browser._controller._cdp_controller is None) is relaunched
+
+
 @pytest.mark.parametrize("action", ["recording_start", "recording_restart"])
 def test_recording_navigation_preserves_the_cdp_lifecycle(action: str) -> None:
     native = ScriptedNative({action: {"fps": 30}, "__agent_browser_internal_shutdown": {}})

@@ -12,7 +12,6 @@ from agentbrowser import (
     AsyncBrowser,
     Browser,
     BrowserError,
-    CDPTarget,
     LaunchOptions,
     RestoreOptions,
     SessionOptions,
@@ -131,14 +130,13 @@ def test_browser_attaches_to_an_existing_cdp_target(
     try:
         if not _wait_for_cdp(port):
             pytest.skip("Chrome CDP endpoint did not become ready")
-        target = CDPTarget(port=port)
-        with Browser.attach(target, session=session) as browser:
+        with Browser.attach(port, session=session) as browser:
             browser.page.open(_data_url("<title>Attached</title>"))
             assert browser.page.title() == "Attached"
             active = next(tab for tab in browser.tabs.list() if tab.active)
             assert active.target_id
 
-        with Browser.attach(target, session=session) as browser:
+        with Browser.attach(port, session=session) as browser:
             assert browser.page.title() == "Attached"
             restored = next(tab for tab in browser.tabs.list() if tab.active)
             assert restored.target_id == active.target_id

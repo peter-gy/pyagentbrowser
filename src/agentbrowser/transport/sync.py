@@ -70,7 +70,6 @@ class NativeSession:
         native: NativeEngine | None = None,
     ) -> None:
         _validate_restore_allowlist(restore, allowed_domains)
-        self._restore = restore
         self._native = native
         self._native_started = native is not None
         self._pin_tab = pin_tab
@@ -200,12 +199,13 @@ class NativeSession:
     def build_command(self, action: str, **params: Any) -> JSONObject:
         """Build the JSON command object sent to the native engine."""
         command: JSONObject = {"id": f"py{next(self._ids)}", "action": action}
-        command.update(_restore_command_fields(self._restore))
-        if self._pin_tab is not None:
-            command["pinTab"] = self._pin_tab
         command.update(
             {key: _jsonable(value) for key, value in params.items() if value is not OMIT}
         )
+        if self._pin_tab is not None:
+            settings = command.get("settings")
+            if settings is None or isinstance(settings, dict):
+                command["settings"] = {"pin-tab": self._pin_tab, **(settings or {})}
         return command
 
     def _consume_pending_confirmation(
@@ -291,18 +291,3 @@ def _dashboard_options(value: bool | DashboardOptions | None) -> JSONValue:
     if isinstance(value, DashboardOptions):
         return {"enabled": True, "port": value.port, "cli_version": value.cli_version}
     raise TypeError("dashboard must be a bool or DashboardOptions")
-
-
-def _restore_command_fields(restore: RestoreOptions | None) -> dict[str, str]:
-    if restore is None:
-        return {}
-    fields: dict[str, str] = {"restoreKey": restore.key}
-    if restore.save is not None:
-        fields["restoreSave"] = restore.save
-    if restore.check_url is not None:
-        fields["restoreCheckUrl"] = restore.check_url
-    if restore.check_text is not None:
-        fields["restoreCheckText"] = restore.check_text
-    if restore.check_fn is not None:
-        fields["restoreCheckFn"] = restore.check_fn
-    return fields

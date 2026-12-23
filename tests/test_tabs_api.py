@@ -63,6 +63,47 @@ def test_tabs_get_index_uses_the_stable_tab_id_suffix() -> None:
     assert page.target_id == "A" * 16
 
 
+def test_tab_list_reports_background_modes() -> None:
+    browser = _browser(
+        ScriptedNative(
+            {
+                "tab_list": {
+                    "tabs": [
+                        {**_tab("t1", "A" * 16, "https://one.example"), "keep": "frozen"},
+                        _tab("t2", "B" * 16, "https://two.example"),
+                    ]
+                }
+            }
+        )
+    )
+
+    assert [tab.keep for tab in browser.tabs.list()] == ["frozen", None]
+
+
+def test_tab_list_leaves_unread_background_metadata_empty() -> None:
+    background = {**_tab("t2", "window-2", ""), "title": None, "url": None}
+    browser = _browser(ScriptedNative({"tab_list": {"tabs": [background]}}))
+
+    (tab,) = browser.tabs.list()
+
+    assert (tab.url, tab.title) == ("", "")
+
+
+def test_tabs_keep_sets_the_mode_of_one_tab() -> None:
+    native = ScriptedNative({"tab_keep": {"tabId": "t1", "label": "feed", "keep": "live"}})
+    browser = _browser(native)
+
+    browser.tabs.keep("live", label="feed")
+    browser.tabs.keep("throttled")
+
+    assert [_command_without_id(command) for command in native.commands] == [
+        {"action": "tab_keep", "keep": "live", "tabId": "feed"},
+        {"action": "tab_keep", "keep": "throttled"},
+    ]
+    with pytest.raises(ValueError, match="mode"):
+        browser.tabs.keep("paused")  # ty: ignore[invalid-argument-type]
+
+
 def test_tab_lifecycle_results_surface_discarded_tab_revival() -> None:
     native = ScriptedNative(
         {

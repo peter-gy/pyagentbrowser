@@ -14,7 +14,9 @@ class NetworkRequest:
     """One request captured by the native engine.
 
     `response_body` is populated by `browser.network.request(id)`. Listings
-    from `browser.network.requests()` leave it `None`.
+    from `browser.network.requests()` leave it `None`. `error` holds the
+    transport failure, such as `net::ERR_CONNECTION_REFUSED`, for a request that
+    ended without a response.
     """
 
     id: str
@@ -28,6 +30,7 @@ class NetworkRequest:
     mime_type: str | None = None
     post_data: str | None = None
     response_body: str | None = None
+    error: str | None = None
     raw: Mapping[str, Any] = field(default_factory=dict)
 
 

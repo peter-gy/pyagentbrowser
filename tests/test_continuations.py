@@ -337,6 +337,7 @@ def test_sync_tab_labels_are_forwarded_to_native_without_listing() -> None:
             },
             "tab_close": {
                 "tabId": "t1",
+                "targetId": "target-1",
                 "label": "work",
                 "closed": True,
             },
@@ -366,6 +367,7 @@ def test_async_tab_labels_are_forwarded_to_native_without_listing() -> None:
                 },
                 "tab_close": {
                     "tabId": "t1",
+                    "targetId": "target-1",
                     "label": "work",
                     "closed": True,
                 },

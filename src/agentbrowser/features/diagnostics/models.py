@@ -2,7 +2,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, TypeAlias
+
+from agentbrowser.features.evidence.changes import SnapshotDiff
 
 AccessibilityTargetPart: TypeAlias = str | tuple["AccessibilityTargetPart", ...]
 
@@ -51,6 +54,36 @@ class AccessibilityAudit:
     violations: tuple[AccessibilityIssue, ...]
     incomplete: tuple[AccessibilityIssue, ...]
     raw: Mapping[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class ScreenshotDiff:
+    """Pixel comparison of a baseline image and a page.
+
+    `mismatch_percentage` ranges from 0 through 100. `path` is the written diff
+    image, or `None` when none was requested or no pixel differs.
+    `same_size` is false when the images have different dimensions, which
+    counts as a full mismatch and writes no diff image.
+    """
+
+    matched: bool
+    mismatch_percentage: float
+    different_pixels: int
+    total_pixels: int
+    same_size: bool
+    path: Path | None = None
+    raw: Mapping[str, Any] = field(default_factory=dict, compare=False, repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class UrlDiff:
+    """Accessibility tree and optional pixel comparison of two URLs."""
+
+    before_url: str
+    after_url: str
+    snapshot: SnapshotDiff
+    screenshot: ScreenshotDiff | None = None
+    raw: Mapping[str, Any] = field(default_factory=dict, compare=False, repr=False)
 
 
 @dataclass(frozen=True, slots=True)

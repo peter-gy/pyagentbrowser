@@ -76,6 +76,10 @@ def _fields(fields: Sequence[str]) -> str | Any:
     return ",".join(paths) or OMIT
 
 
+def flow_capture_params(*, enabled: bool) -> dict[str, Any]:
+    return {"settings": {"capture": ["flow"] if enabled else []}}
+
+
 def flow_save_params(
     name: str,
     *,

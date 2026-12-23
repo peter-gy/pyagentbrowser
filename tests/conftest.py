@@ -12,6 +12,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 chrome_executable = importlib.import_module("scripts.check_chrome").chrome_executable
+firefox_executable = importlib.import_module("scripts.check_firefox").firefox_executable
 
 # The engine otherwise fetches the Chrome release feed once per launched browser
 # and reports an outdated build as a warning on the next response.
@@ -25,6 +26,14 @@ def chrome_path() -> Path:
     path = chrome_executable()
     if path is None:
         pytest.skip("Chrome executable not available. Set PYAGENTBROWSER_CHROME or install Chrome")
+    return path
+
+
+@pytest.fixture
+def firefox_path() -> Path:
+    path = firefox_executable()
+    if path is None:
+        pytest.skip("Firefox executable not available. Set PYAGENTBROWSER_FIREFOX")
     return path
 
 

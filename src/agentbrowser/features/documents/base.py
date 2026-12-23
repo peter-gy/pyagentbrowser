@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 from agentbrowser.contracts.decode import evaluation_result, none
@@ -13,6 +14,7 @@ from agentbrowser.features.documents.commands import geometry
 from agentbrowser.features.documents.models import ElementGeometry, LoadState, WaitSelectorState
 from agentbrowser.features.documents.params import wait_params
 from agentbrowser.features.evidence.models import SnapshotData, SnapshotSpec
+from agentbrowser.features.input.params import upload_params
 
 if TYPE_CHECKING:
     from agentbrowser.features.documents.frames import Frames
@@ -101,6 +103,13 @@ class _Document:
     def geometry(self, selector: str | None = None) -> ElementGeometry:
         """Measure bounds and overflow for the document or one element."""
         return self._execute(geometry(self._executor, selector))
+
+    def upload(self, selector: str, *files: str | Path) -> None:
+        """Set the files of the file input `selector` matches.
+
+        Relative paths resolve against the Python process working directory.
+        """
+        self._execute(Command("upload", upload_params(selector, files), decode=none))
 
     def title(self) -> str:
         """Return the current document title."""

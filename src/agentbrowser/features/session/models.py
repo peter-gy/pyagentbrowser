@@ -17,6 +17,7 @@ RestoreStatus = Literal[
     "missing",
     "not_configured",
     "pending",
+    "skipped_ambiguous",
 ]
 
 
@@ -28,6 +29,7 @@ RestoreSaveStatus = Literal[
     "not_attempted",
     "not_configured",
     "saved",
+    "skipped_identity_unresolved",
     "skipped_restore_failed",
 ]
 

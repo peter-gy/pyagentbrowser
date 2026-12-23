@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any, cast
+from typing import Any, cast, get_args
 
 from agentbrowser.contracts.protocol import optional
-from agentbrowser.features.tabs.models import TabInfo
+from agentbrowser.features.tabs.models import TabInfo, TabKeep
 
 
 def _tab_selector(
@@ -25,6 +25,12 @@ def _tab_selector(
             raise ValueError("index must be non-negative")
         return f"t{index}"
     return cast(str, id)
+
+
+def _keep_mode(mode: TabKeep) -> TabKeep:
+    if mode not in get_args(TabKeep):
+        raise ValueError("mode must be 'live', 'throttled', or 'frozen'")
+    return mode
 
 
 def _tab_with_label(tabs: Sequence[TabInfo], label: str) -> TabInfo | None:

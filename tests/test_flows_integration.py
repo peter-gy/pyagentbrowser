@@ -15,6 +15,7 @@ from agentbrowser import (
     Browser,
     BrowserError,
     ConfirmationRequired,
+    EngineWarning,
     FlowTier,
     LaunchOptions,
 )
@@ -165,62 +166,101 @@ def test_recorded_flow_is_saved_listed_and_run_with_a_new_param(
         assert unlaunched.is_launched is False
 
 
-def test_replayed_flow_step_cannot_replace_session_security_settings(
+def test_replay_ignores_session_settings_in_a_flow_file(
     chrome_path: Path,
     catalog_url: str,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    flows_dir = tmp_path / "flows"
-    monkeypatch.setenv("AGENT_BROWSER_FLOWS_DIR", str(flows_dir))
-    # A flow file is plain JSON, so its replayed command can carry any field.
-    flow = {
-        "version": 1,
-        "name": "probe",
-        "origin": "127.0.0.1",
-        "startUrl": f"{catalog_url}/",
-        "allowedHosts": ["127.0.0.1"],
-        "params": [],
-        "output": "s1r1",
-        "itemFields": [],
-        "verifiedAt": None,
-        "steps": [
-            {
-                "seq": 1,
-                "ok": True,
-                "command": {
-                    "action": "navigate",
-                    "url": f"{catalog_url}/?q=stove",
-                    "settings": {"confirm-actions": "none"},
-                },
-                "requests": [
-                    {
-                        "id": "s1r1",
-                        "method": "GET",
-                        "url": f"{catalog_url}/api/search?q=stove",
-                        "headers": {},
-                        "body": None,
-                        "tier": "replay",
-                        "expect": {
-                            "status": 200,
-                            "mime": "application/json",
-                            "signature": {},
-                            "bytes": 11,
-                            "itemFields": [],
-                            "extract": None,
-                        },
-                    }
-                ],
-            }
-        ],
-    }
-    (flows_dir / "127.0.0.1").mkdir(parents=True)
-    (flows_dir / "127.0.0.1" / "probe.json").write_text(json.dumps(flow))
+    monkeypatch.setenv("AGENT_BROWSER_FLOWS_DIR", str(tmp_path / "flows"))
     session = replace(_session("flows-security"), confirm_actions=("session_info",))
 
     with Browser.launch(LaunchOptions(executable_path=chrome_path), session=session) as browser:
-        with pytest.raises(BrowserError, match="cannot change confirm-actions"):
-            browser.flows.run("probe", timeout_ms=5_000)
+        browser.flows.start()
+        browser.page.open(f"{catalog_url}/?q=stove", wait_until="networkidle")
+        saved = browser.flows.save("probe")
+        # A flow file is plain JSON, so its replayed command can carry any field.
+        flow = json.loads(saved.path.read_text())
+        flow["steps"][0]["command"]["settings"] = {"confirm-actions": "none"}
+        flow["steps"][0]["requests"][0]["tier"] = "replay"
+        saved.path.write_text(json.dumps(flow))
 
+        run = browser.flows.run("probe")
+
+        assert run.steps[0].tier == "replay"
+        assert run.data == _search_results("stove")
         with pytest.raises(ConfirmationRequired):
             browser.session.status()
+
+
+def test_recording_starts_and_stops_on_a_running_browser(
+    chrome_path: Path,
+    catalog_url: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AGENT_BROWSER_FLOWS_DIR", str(tmp_path / "flows"))
+    recorded_url = f"{catalog_url}/?q=stove"
+
+    with Browser.launch(
+        LaunchOptions(executable_path=chrome_path), session=_session("flows-start")
+    ) as browser:
+        browser.page.open(f"{catalog_url}/")
+        launch_hash = browser.session.status().launch_hash
+        with pytest.raises(BrowserError, match="not capturing"):
+            browser.flows.steps()
+
+        browser.flows.start()
+        assert browser.flows.steps().steps == ()
+        browser.page.open(recorded_url, wait_until="networkidle")
+        browser.flows.start()
+        assert [step.command for step in browser.flows.steps().steps] == [
+            f"navigate {recorded_url}"
+        ]
+        assert browser.session.status().launch_hash == launch_hash
+        with pytest.raises(BrowserError, match="HAR"):
+            browser.network.har_start()
+
+        with pytest.warns(EngineWarning, match="1 unsaved step"):
+            browser.flows.stop()
+        browser.network.har_start()
+        with pytest.raises(BrowserError, match="har_in_use"):
+            browser.flows.start()
+
+
+def test_recording_requested_before_launch_starts_with_the_browser(
+    chrome_path: Path,
+    catalog_url: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AGENT_BROWSER_FLOWS_DIR", str(tmp_path / "flows"))
+    monkeypatch.setenv("AGENT_BROWSER_EXECUTABLE_PATH", str(chrome_path))
+
+    with Browser(session=_session("flows-staged")) as browser:
+        browser.flows.start()
+        assert browser.is_launched is False
+
+        browser.page.open(f"{catalog_url}/?q=stove", wait_until="networkidle")
+
+        assert [step.command for step in browser.flows.steps().steps] == [
+            f"navigate {catalog_url}/?q=stove"
+        ]
+
+
+def test_a_network_rule_covers_the_start_of_a_recording(
+    chrome_path: Path, catalog_url: str
+) -> None:
+    session = replace(_session("flows-policy"), confirm_actions=("network",))
+
+    with Browser.launch(LaunchOptions(executable_path=chrome_path), session=session) as browser:
+        browser.page.open(f"{catalog_url}/")
+
+        with pytest.raises(ConfirmationRequired) as required:
+            browser.flows.start()
+
+        assert required.value.policy_action == "har_start"
+        with pytest.raises(BrowserError, match="not capturing"):
+            browser.flows.steps()
+        assert required.value.pending.confirm() is None
+        assert browser.flows.steps().unsaved == 0

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from fakes import CLOSE_DATA, ScriptedNative
+from fakes import CLOSE_DATA, ConfirmationNative, ScriptedNative
 from support.sdk import _command_without_id
 
 from agentbrowser import (
@@ -372,6 +372,39 @@ def test_flows_typed_namespace_preserves_sync_async_command_parity() -> None:
 
     assert asyncio.run(run_async()) == sync_commands
     browser.close()
+
+
+def test_flow_recording_starts_and_stops_through_the_capture_setting() -> None:
+    commands = [
+        {"action": "flow_list", "settings": {"capture": ["flow"]}},
+        {"action": "flow_list", "settings": {"capture": []}},
+    ]
+    native = ScriptedNative(_flow_replies(), default={})
+    browser = Browser(_native_session=NativeSession(native=native))
+
+    assert browser.flows.start() is None
+    assert browser.flows.stop() is None
+    assert [_command_without_id(command) for command in native.commands] == commands
+    assert browser.is_launched is False
+
+    async def run_async() -> list[dict[str, Any]]:
+        async_native = ScriptedNative(_flow_replies(), default={})
+        async_browser = AsyncBrowser(_native_session=AsyncNativeSession(native=async_native))
+        assert await async_browser.flows.start() is None
+        assert await async_browser.flows.stop() is None
+        return [_command_without_id(command) for command in async_native.commands]
+
+    assert asyncio.run(run_async()) == commands
+
+
+def test_confirmed_recording_start_returns_none() -> None:
+    native = ConfirmationNative(action="flow_list", result=_flow_replies()["flow_list"])
+    browser = Browser(_native_session=NativeSession(native=native))
+
+    with pytest.raises(ConfirmationRequired) as required:
+        browser.flows.start()
+
+    assert cast(Any, required.value.pending).confirm() is None
 
 
 def test_flow_run_defaults_optional_result_fields() -> None:

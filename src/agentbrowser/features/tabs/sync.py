@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from agentbrowser.contracts.connection import normalize_url
+from agentbrowser.contracts.decode import none
 from agentbrowser.contracts.errors import ConfirmationRequired
 from agentbrowser.contracts.protocol import optional
 from agentbrowser.execution.commands import Command, Executor
@@ -16,8 +17,8 @@ from agentbrowser.features.tabs.codec import (
     tab_switch_from_data,
     tabs_from_data,
 )
-from agentbrowser.features.tabs.models import TabCloseResult, TabInfo, TabSwitchResult
-from agentbrowser.features.tabs.shared import _tab_selector, _tab_with_label
+from agentbrowser.features.tabs.models import TabCloseResult, TabInfo, TabKeep, TabSwitchResult
+from agentbrowser.features.tabs.shared import _keep_mode, _tab_selector, _tab_with_label
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,6 +165,25 @@ class Tabs:
                 {"tabId": self._resolve_selector(id=id, label=label, index=index, required=True)},
                 decode=tab_switch_from_data,
             )
+        )
+
+    def keep(
+        self,
+        mode: TabKeep,
+        *,
+        id: str | None = None,
+        label: str | None = None,
+        index: int | None = None,
+    ) -> None:
+        """Set how a tab runs in the background, for the active tab by default.
+
+        `live` keeps full speed, `throttled` restores the browser default, and
+        `frozen` pauses the page until a command runs on it. The active tab
+        cannot be frozen.
+        """
+        tab = self._resolve_selector(id=id, label=label, index=index)
+        self.executor.execute(
+            Command("tab_keep", {"keep": _keep_mode(mode), "tabId": tab}, decode=none)
         )
 
     def close(

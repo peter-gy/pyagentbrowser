@@ -199,3 +199,60 @@ def test_routed_cross_origin_response_answers_cors_preflight(
         assert requests and requests[-1].url == api_url
         browser.network.clear_requests()
         assert browser.network.requests() == ()
+
+
+def test_requests_report_transport_failures(chrome_path: Path) -> None:
+    with _browser(chrome_path) as browser:
+        assert browser.network.requests() == ()
+        browser.page.evaluate("fetch('http://127.0.0.1:1/down').catch(() => null)")
+
+        (failed,) = browser.network.requests(url_pattern="/down")
+
+        assert failed.status is None
+        assert failed.error is not None and "ERR_" in failed.error
+
+
+def test_diffs_compare_files_and_urls(
+    chrome_path: Path, local_site: LocalSite, tmp_path: Path
+) -> None:
+    for name, color in (("one", "white"), ("two", "red")):
+        (local_site.root / f"{name}.html").write_text(
+            f"<body style='background:{color}'><button>{name}</button>"
+        )
+    one, two = (f"{local_site.base_url}/{name}.html" for name in ("one", "two"))
+    with _browser(chrome_path) as browser:
+        browser.page.open(one)
+        with pytest.raises(BrowserError) as missing:
+            browser.diff.snapshot()
+        assert missing.value.code == "no_baseline"
+
+        snapshot = browser.page.observe()
+        baseline = tmp_path / "baseline.txt"
+        baseline.write_text(snapshot.text)
+        shot = browser.page.capture.screenshot(tmp_path / "one.png")
+        assert browser.diff.snapshot(baseline).changed is False
+        assert browser.diff.screenshot(shot.path).matched is True
+        with pytest.raises(BrowserError) as absent:
+            browser.diff.snapshot(tmp_path / "absent.txt")
+        assert absent.value.code == "file_not_found"
+
+        browser.page.open(two)
+        pixels = browser.diff.screenshot(shot.path, output=tmp_path / "diff.png")
+        assert pixels.matched is False
+        assert pixels.path == tmp_path / "diff.png"
+        assert (tmp_path / "diff.png").is_file()
+
+        urls = browser.diff.url(one, two, screenshot=True)
+        assert urls.snapshot.changed is True
+        assert urls.screenshot is not None and urls.screenshot.matched is False
+        assert browser.page.url() == two
+
+
+def test_har_stop_without_a_recording_names_the_precondition(chrome_path: Path) -> None:
+    with _browser(chrome_path) as browser:
+        browser.page.set_content("<p>Ready</p>")
+
+        with pytest.raises(BrowserError) as refused:
+            browser.network.har_stop()
+
+        assert refused.value.code == "no_har_recording"

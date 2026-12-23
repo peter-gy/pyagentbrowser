@@ -60,6 +60,21 @@ def storage_clear_params(*, area: StorageArea = "local") -> dict[str, Any]:
     return {"type": area}
 
 
+def state_clear_params(
+    path: str | Path | None = None,
+    *,
+    restore_key: str | None = None,
+    all: bool = False,
+) -> dict[str, Any]:
+    if sum((path is not None, restore_key is not None, all)) != 1:
+        raise ValueError("state.clear() needs exactly one of path, restore_key, or all=True")
+    return {
+        "path": optional(path_value(path)),
+        "sessionName": optional(restore_key),
+        "all": True if all else OMIT,
+    }
+
+
 def state_path_params(path: str | Path | None = None, **extra: Any) -> dict[str, Any]:
     return {
         "path": optional(path_value(path)),

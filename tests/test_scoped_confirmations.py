@@ -89,18 +89,14 @@ def _tabs_data() -> dict[str, Any]:
 def _frame_tree_data() -> dict[str, Any]:
     return {
         "targetId": TARGET_ID,
-        "frameTree": {
-            "frame": {"id": "main", "name": "", "url": ORIGIN},
-            "childFrames": [
-                {
-                    "frame": {
-                        "id": "preview",
-                        "name": "preview",
-                        "url": f"{ORIGIN}/preview",
-                    }
-                }
-            ],
-        },
+        "frames": [
+            {
+                "frameId": "preview",
+                "parentFrameId": "main",
+                "name": "preview",
+                "url": f"{ORIGIN}/preview",
+            }
+        ],
     }
 
 

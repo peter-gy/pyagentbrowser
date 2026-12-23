@@ -111,6 +111,13 @@ def required_int(data: Mapping[str, Any], field: str, *, action: str) -> int:
     return value
 
 
+def required_number(data: Mapping[str, Any], field: str, *, action: str) -> float:
+    value = data.get(field)
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise NativeParseError(f"{action} field '{field}' must be a number")
+    return float(value)
+
+
 def nullable_int(
     data: Mapping[str, Any],
     field: str,
@@ -132,6 +139,12 @@ def optional_mapping(data: Mapping[str, Any], field: str, *, action: str) -> Map
     if not isinstance(value, Mapping):
         raise NativeParseError(f"{action} field '{field}' must be an object")
     return value
+
+
+def required_mapping(data: Mapping[str, Any], field: str, *, action: str) -> Mapping[str, Any]:
+    if field not in data:
+        raise NativeParseError(f"{action} field '{field}' is required")
+    return optional_mapping(data, field, action=action)
 
 
 def optional_flag(data: Mapping[str, Any], field: str, *, model: str) -> bool:

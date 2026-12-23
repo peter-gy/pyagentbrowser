@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
 from agentbrowser.contracts.types import JSONObject
 
@@ -27,6 +28,61 @@ class ProxyConfig:
             }.items()
             if value is not None
         }
+
+
+@dataclass(frozen=True, slots=True)
+class Endpoint:
+    """Debugging endpoint of a running browser, with its connection credentials."""
+
+    address: str | int = field(repr=False)
+    headers: Mapping[str, str] | None = field(default=None, repr=False)
+    capabilities: Mapping[str, Any] | None = field(default=None, repr=False)
+
+    def __post_init__(self) -> None:
+        _validate_address(self.address)
+        if self.headers is not None:
+            object.__setattr__(self, "headers", _header_values(self.headers))
+        object.__setattr__(self, "capabilities", capabilities_value(self.capabilities))
+
+    def as_command_params(self) -> JSONObject:
+        params: JSONObject = {
+            "cdpPort" if isinstance(self.address, int) else "cdpUrl": self.address
+        }
+        if self.headers:
+            params["cdpHeaders"] = dict(self.headers)
+        return params
+
+
+def _validate_address(address: str | int) -> None:
+    if isinstance(address, bool) or not isinstance(address, str | int):
+        raise TypeError("endpoint must be a port number or a URL")
+    if isinstance(address, int):
+        if not 1 <= address <= 65535:
+            raise ValueError("endpoint port must be between 1 and 65535")
+        return
+    parts = urlsplit(address)
+    if parts.scheme not in {"http", "https", "ws", "wss"} or not parts.hostname:
+        raise ValueError("endpoint URL must start with http://, https://, ws://, or wss://")
+    if parts.fragment:
+        raise ValueError("endpoint URL must not contain a fragment")
+
+
+def _header_values(headers: Mapping[str, str]) -> dict[str, str]:
+    if not isinstance(headers, Mapping):
+        raise TypeError("headers must be a mapping")
+    for name, value in headers.items():
+        if not isinstance(name, str) or not isinstance(value, str):
+            raise TypeError("headers must map strings to strings")
+    return dict(headers)
+
+
+def capabilities_value(value: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """Return a copy of a WebDriver capabilities object."""
+    if value is None:
+        return None
+    if not isinstance(value, Mapping):
+        raise TypeError("capabilities must be a mapping")
+    return dict(value)
 
 
 def proxy_value(

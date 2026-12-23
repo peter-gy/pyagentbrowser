@@ -12,8 +12,8 @@ from agentbrowser.features.capture.codec import (
     screenshot_from_data,
     screenshot_observation_from_data,
 )
-from agentbrowser.features.capture.models import Screenshot, ScreenshotObservation
-from agentbrowser.features.capture.params import pdf_params, screenshot_params
+from agentbrowser.features.capture.models import Screenshot, ScreenshotFormat, ScreenshotObservation
+from agentbrowser.features.capture.params import pdf_params, screenshot_format, screenshot_params
 from agentbrowser.features.capture.validation import (
     validate_screenshot_threshold,
     validate_screenshot_wait_ms,
@@ -36,7 +36,7 @@ class _ScreenshotCapture:
         full_page: bool = False,
         annotate: bool = False,
         output_dir: str | Path | None = None,
-        format: str = "png",
+        format: ScreenshotFormat | None = None,
         quality: int | None = None,
         wait_ms: int = DEFAULT_SCREENSHOT_WAIT_MS,
     ) -> Screenshot:
@@ -55,9 +55,10 @@ class _ScreenshotCapture:
         output_dir
             Optional output directory used by the native engine.
         format
-            Image format such as `png`, `jpeg`, or `webp`.
+            Image format. By default the path suffix selects it, and `png`
+            applies to a path without an image suffix.
         quality
-            Optional lossy image quality.
+            JPEG quality from 0 through 100.
         wait_ms
             Milliseconds to wait before capture to allow recent paint to settle.
 
@@ -70,13 +71,14 @@ class _ScreenshotCapture:
             path = Path(path).expanduser()
         if output_dir is not None:
             output_dir = Path(output_dir).expanduser()
+        image_format = screenshot_format(path, format)
         params = screenshot_params(
             path=path,
             selector=selector,
             full_page=full_page,
             annotate=annotate,
             output_dir=output_dir,
-            format=format,
+            format=image_format,
             quality=quality,
         )
         _wait_before_screenshot(wait_ms)
@@ -89,7 +91,7 @@ class _ScreenshotCapture:
                 Command(
                     "screenshot",
                     {**params},
-                    decode=lambda data: screenshot_from_data(data, format=format),
+                    decode=lambda data: screenshot_from_data(data, format=image_format),
                 )
             )
         except ConfirmationRequired as error:
@@ -106,7 +108,7 @@ class _ScreenshotCapture:
         full_page: bool = False,
         annotate: bool = False,
         output_dir: str | Path | None = None,
-        format: str = "png",
+        format: ScreenshotFormat | None = None,
         quality: int | None = None,
         threshold: float = 0.0,
         wait_ms: int = DEFAULT_SCREENSHOT_WAIT_MS,
@@ -118,13 +120,14 @@ class _ScreenshotCapture:
             path = Path(path).expanduser()
         if output_dir is not None:
             output_dir = Path(output_dir).expanduser()
+        image_format = screenshot_format(path, format)
         params = screenshot_params(
             path=path,
             selector=selector,
             full_page=full_page,
             annotate=annotate,
             output_dir=output_dir,
-            format=format,
+            format=image_format,
             quality=quality,
             if_changed=True,
             threshold=threshold,
@@ -139,7 +142,7 @@ class _ScreenshotCapture:
                 Command(
                     "screenshot",
                     {**params},
-                    decode=lambda data: screenshot_observation_from_data(data, format=format),
+                    decode=lambda data: screenshot_observation_from_data(data, format=image_format),
                 )
             )
         except ConfirmationRequired as error:
@@ -198,13 +201,18 @@ class FrameCapture:
         self,
         path: str | Path | None = None,
         *,
+        selector: str | None = None,
+        annotate: bool = False,
         output_dir: str | Path | None = None,
-        format: str = "png",
+        format: ScreenshotFormat | None = None,
         quality: int | None = None,
         wait_ms: int = DEFAULT_SCREENSHOT_WAIT_MS,
     ) -> Screenshot:
+        """Capture the visible frame, or the element that `selector` matches in it."""
         return _ScreenshotCapture(self.executor).screenshot(
             path,
+            selector=selector,
+            annotate=annotate,
             output_dir=output_dir,
             format=format,
             quality=quality,
@@ -215,14 +223,19 @@ class FrameCapture:
         self,
         path: str | Path | None = None,
         *,
+        selector: str | None = None,
+        annotate: bool = False,
         output_dir: str | Path | None = None,
-        format: str = "png",
+        format: ScreenshotFormat | None = None,
         quality: int | None = None,
         threshold: float = 0.0,
         wait_ms: int = DEFAULT_SCREENSHOT_WAIT_MS,
     ) -> ScreenshotObservation:
+        """Write a capture when its changed-pixel ratio exceeds `threshold`."""
         return _ScreenshotCapture(self.executor).screenshot_if_changed(
             path,
+            selector=selector,
+            annotate=annotate,
             output_dir=output_dir,
             format=format,
             quality=quality,
@@ -251,7 +264,7 @@ class _AsyncScreenshotCapture:
         full_page: bool = False,
         annotate: bool = False,
         output_dir: str | Path | None = None,
-        format: str = "png",
+        format: ScreenshotFormat | None = None,
         quality: int | None = None,
         wait_ms: int = DEFAULT_SCREENSHOT_WAIT_MS,
     ) -> Screenshot:
@@ -270,9 +283,10 @@ class _AsyncScreenshotCapture:
         output_dir
             Optional output directory used by the native engine.
         format
-            Image format such as `png`, `jpeg`, or `webp`.
+            Image format. By default the path suffix selects it, and `png`
+            applies to a path without an image suffix.
         quality
-            Optional lossy image quality.
+            JPEG quality from 0 through 100.
         wait_ms
             Milliseconds to wait before capture to allow recent paint to settle.
 
@@ -285,13 +299,14 @@ class _AsyncScreenshotCapture:
             path = Path(path).expanduser()
         if output_dir is not None:
             output_dir = Path(output_dir).expanduser()
+        image_format = screenshot_format(path, format)
         params = screenshot_params(
             path=path,
             selector=selector,
             full_page=full_page,
             annotate=annotate,
             output_dir=output_dir,
-            format=format,
+            format=image_format,
             quality=quality,
         )
         validate_screenshot_wait_ms(wait_ms)
@@ -305,7 +320,7 @@ class _AsyncScreenshotCapture:
                 Command(
                     "screenshot",
                     {**params},
-                    decode=lambda data: screenshot_from_data(data, format=format),
+                    decode=lambda data: screenshot_from_data(data, format=image_format),
                 )
             )
         except ConfirmationRequired as error:
@@ -322,7 +337,7 @@ class _AsyncScreenshotCapture:
         full_page: bool = False,
         annotate: bool = False,
         output_dir: str | Path | None = None,
-        format: str = "png",
+        format: ScreenshotFormat | None = None,
         quality: int | None = None,
         threshold: float = 0.0,
         wait_ms: int = DEFAULT_SCREENSHOT_WAIT_MS,
@@ -334,13 +349,14 @@ class _AsyncScreenshotCapture:
             path = Path(path).expanduser()
         if output_dir is not None:
             output_dir = Path(output_dir).expanduser()
+        image_format = screenshot_format(path, format)
         params = screenshot_params(
             path=path,
             selector=selector,
             full_page=full_page,
             annotate=annotate,
             output_dir=output_dir,
-            format=format,
+            format=image_format,
             quality=quality,
             if_changed=True,
             threshold=threshold,
@@ -355,7 +371,7 @@ class _AsyncScreenshotCapture:
                 Command(
                     "screenshot",
                     {**params},
-                    decode=lambda data: screenshot_observation_from_data(data, format=format),
+                    decode=lambda data: screenshot_observation_from_data(data, format=image_format),
                 )
             )
         except ConfirmationRequired as error:
@@ -414,13 +430,18 @@ class AsyncFrameCapture:
         self,
         path: str | Path | None = None,
         *,
+        selector: str | None = None,
+        annotate: bool = False,
         output_dir: str | Path | None = None,
-        format: str = "png",
+        format: ScreenshotFormat | None = None,
         quality: int | None = None,
         wait_ms: int = DEFAULT_SCREENSHOT_WAIT_MS,
     ) -> Screenshot:
+        """Capture the visible frame, or the element that `selector` matches in it."""
         return await _AsyncScreenshotCapture(self.executor).screenshot(
             path,
+            selector=selector,
+            annotate=annotate,
             output_dir=output_dir,
             format=format,
             quality=quality,
@@ -431,14 +452,19 @@ class AsyncFrameCapture:
         self,
         path: str | Path | None = None,
         *,
+        selector: str | None = None,
+        annotate: bool = False,
         output_dir: str | Path | None = None,
-        format: str = "png",
+        format: ScreenshotFormat | None = None,
         quality: int | None = None,
         threshold: float = 0.0,
         wait_ms: int = DEFAULT_SCREENSHOT_WAIT_MS,
     ) -> ScreenshotObservation:
+        """Write a capture when its changed-pixel ratio exceeds `threshold`."""
         return await _AsyncScreenshotCapture(self.executor).screenshot_if_changed(
             path,
+            selector=selector,
+            annotate=annotate,
             output_dir=output_dir,
             format=format,
             quality=quality,

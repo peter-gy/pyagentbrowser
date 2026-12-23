@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, cast
+from typing import Any, cast, get_args
 
 from agentbrowser.contracts.decode import (
     nullable_string,
@@ -11,7 +11,7 @@ from agentbrowser.contracts.decode import (
     required_string,
 )
 from agentbrowser.contracts.errors import NativeParseError
-from agentbrowser.features.tabs.models import TabCloseResult, TabInfo, TabSwitchResult
+from agentbrowser.features.tabs.models import TabCloseResult, TabInfo, TabKeep, TabSwitchResult
 
 
 def tabs_from_data(data: Mapping[str, Any]) -> tuple[TabInfo, ...]:
@@ -61,14 +61,14 @@ def tab_close_result_from_data(data: Mapping[str, Any]) -> TabCloseResult:
         raise NativeParseError("tab_close field 'closed' must be true")
     return TabCloseResult(
         id=required_string(data, "tabId", action="tab_close"),
-        label=optional_string(data, "label", action="tab_close"),
+        label=nullable_string(data, "label", action="tab_close"),
         closed=closed,
         active_tab_revived=optional_flag(
             data,
             "activeTabRevived",
             model="TabCloseResult",
         ),
-        target_id=optional_string(data, "targetId", action="tab_close"),
+        target_id=required_string(data, "targetId", action="tab_close"),
         raw=data,
     )
 
@@ -77,10 +77,18 @@ def _tab_info(raw: Mapping[str, Any]) -> TabInfo:
     action = "tab_list"
     return TabInfo(
         id=required_string(raw, "tabId", action=action),
-        url=required_string(raw, "url", action=action),
-        title=required_string(raw, "title", action=action),
+        url=nullable_string(raw, "url", action=action) or "",
+        title=nullable_string(raw, "title", action=action) or "",
         label=nullable_string(raw, "label", action=action),
         active=required_bool(raw, "active", action=action),
         target_id=required_string(raw, "targetId", action=action),
+        keep=_tab_keep(raw),
         raw=raw,
     )
+
+
+def _tab_keep(raw: Mapping[str, Any]) -> TabKeep | None:
+    keep = optional_string(raw, "keep", action="tab_list")
+    if keep is not None and keep not in get_args(TabKeep):
+        raise NativeParseError(f"tab_list field 'keep' has unknown value {keep!r}")
+    return cast(TabKeep | None, keep)

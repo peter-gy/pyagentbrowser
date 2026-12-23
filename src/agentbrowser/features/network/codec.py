@@ -38,6 +38,7 @@ def network_request_from_data(
         mime_type=optional_string(data, "mimeType", action=action),
         post_data=optional_string(data, "postData", action=action),
         response_body=optional_string(data, "responseBody", action=action),
+        error=optional_string(data, "error", action=action),
         raw=data,
     )
 

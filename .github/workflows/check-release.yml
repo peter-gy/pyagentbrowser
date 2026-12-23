@@ -219,7 +219,14 @@ jobs:
           chrome_path=${chrome_path%$'\r'}
           PYAGENTBROWSER_CHROME="$chrome_path" \
           PYAGENTBROWSER_FAIL_ON_SKIP=1 \
-          uv run --no-sync --python 3.14 pytest -q -m integration
+          uv run --no-sync --python 3.14 pytest -q -m "integration and not firefox"
+      - name: Test real-Firefox seams
+        run: |
+          firefox_path=$(uv run --no-sync --python 3.14 python scripts/check_firefox.py)
+          firefox_path=${firefox_path%$'\r'}
+          PYAGENTBROWSER_FIREFOX="$firefox_path" \
+          PYAGENTBROWSER_FAIL_ON_SKIP=1 \
+          uv run --no-sync --python 3.14 pytest -q -m firefox
 
   gate:
     name: Required gate

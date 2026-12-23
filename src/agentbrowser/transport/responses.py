@@ -7,7 +7,12 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, cast
 
-from agentbrowser.contracts.errors import BrowserError, ConfirmationRequired, EngineWarning
+from agentbrowser.contracts.errors import (
+    BrowserError,
+    ConfirmationRequired,
+    EngineWarning,
+    native_error,
+)
 from agentbrowser.contracts.protocol import BrowserResponse, response_data_mapping
 from agentbrowser.contracts.types import JSONMapping, JSONObject, JSONValue
 from agentbrowser.transport.policy import DomainAllowlist
@@ -61,7 +66,7 @@ def _checked_response(action: str, response: BrowserResponse) -> BrowserResponse
     _warn(response)
     if not response.success:
         message = str(response.raw.get("error", "unknown native error"))
-        raise BrowserError(action, message, response.raw)
+        raise native_error(action, message, response.raw)
     data = response_data_mapping(response)
     if data is not None and bool(data.get("confirmation_required")):
         raise ConfirmationRequired(action, data, response.raw)
@@ -150,7 +155,7 @@ def _unwrap_confirmed_response(response: BrowserResponse) -> BrowserResponse:
     _warn(unwrapped, reported=response.warning)
     if not unwrapped.success:
         message = str(result.get("error", "confirmed action failed"))
-        raise BrowserError(confirmed_action, message, result)
+        raise native_error(confirmed_action, message, result)
     unwrapped_data = response_data_mapping(unwrapped)
     if unwrapped_data is not None and bool(unwrapped_data.get("confirmation_required")):
         raise ConfirmationRequired(confirmed_action, unwrapped_data, result)

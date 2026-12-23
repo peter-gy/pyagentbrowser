@@ -164,6 +164,16 @@ def test_screenshot_content_preserves_png_bytes(chrome_path: Path, tmp_path: Pat
         assert shot._repr_png_() == content.data
 
 
+def test_screenshot_path_suffix_selects_jpeg(chrome_path: Path, tmp_path: Path) -> None:
+    with _browser(chrome_path) as browser:
+        browser.page.set_content("<h1>Image content</h1>")
+
+        shot = browser.page.capture.screenshot(tmp_path / "image.jpg", quality=60)
+
+        assert shot.format == "jpeg"
+        assert shot.bytes().startswith(b"\xff\xd8\xff")
+
+
 def test_conditional_screenshot_writes_only_changed_frames(
     chrome_path: Path,
     tmp_path: Path,

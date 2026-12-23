@@ -5,17 +5,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from agentbrowser.contracts.decode import required_string
+from agentbrowser.contracts.decode import optional_string, required_objects, required_string
 from agentbrowser.contracts.errors import ConfirmationRequired, FrameLookupError
 from agentbrowser.execution.commands import Command
 from agentbrowser.features.documents.base_async import _AsyncDocument
 from agentbrowser.features.documents.handles_async import AsyncFrame
-from agentbrowser.features.documents.shared import (
-    collect_frame_records,
-    frame_candidates,
-    merge_frame_records,
-    one_frame,
-)
+from agentbrowser.features.documents.shared import frame_candidates, one_frame
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,50 +24,17 @@ class AsyncFrames:
         return await self.page._execute(Command("frame", {"list": True}, decode=self._tree_result))
 
     def _tree_result(self, data: Mapping[str, Any]) -> tuple[AsyncFrame, ...]:
-        root = data.get("frameTree")
-        records: list[tuple[Mapping[str, Any], str | None]] = []
-        collect_frame_records(root, None, records)
-        parent_scope = self.page.frame_id
-        root_frame = root.get("frame") if isinstance(root, Mapping) else None
-        root_id = root_frame.get("id") if isinstance(root_frame, Mapping) else None
-        expected_parent = parent_scope or (str(root_id) if isinstance(root_id, str) else None)
-        oopif_trees = data.get("oopifFrameTrees")
-        if isinstance(oopif_trees, list):
-            known_parents = {str(raw["id"]): parent_id for raw, parent_id in records}
-            for item in oopif_trees:
-                if not isinstance(item, Mapping):
-                    continue
-                root_frame_id = item.get("rootFrameId")
-                parent_id = (
-                    known_parents.get(str(root_frame_id))
-                    if isinstance(root_frame_id, str)
-                    else None
-                )
-                collect_frame_records(item.get("frameTree"), parent_id, records)
-        records = merge_frame_records(records)
-        parents = {str(raw["id"]): parent_id for raw, parent_id in records}
-
-        def descendant(frame_id: str) -> bool:
-            visited: set[str] = set()
-            parent = parents.get(frame_id)
-            while parent is not None and parent not in visited:
-                if parent == expected_parent:
-                    return True
-                visited.add(parent)
-                parent = parents.get(parent)
-            return False
-
+        target_id = optional_string(data, "targetId", action="frame") or self.page.target_id
         return tuple(
             AsyncFrame(
                 self.page._executor,
-                target_id=data.get("targetId") or self.page.target_id,
-                frame_id=str(raw["id"]),
-                frame_name=str(raw.get("name", "")),
-                frame_url=str(raw.get("url", "")),
-                parent_frame_id=parent_id,
+                target_id=target_id,
+                frame_id=required_string(raw, "frameId", action="frame"),
+                frame_name=required_string(raw, "name", action="frame"),
+                frame_url=required_string(raw, "url", action="frame"),
+                parent_frame_id=required_string(raw, "parentFrameId", action="frame"),
             )
-            for raw, parent_id in records
-            if descendant(str(raw["id"]))
+            for raw in required_objects(data, "frames", action="frame")
         )
 
     async def get(

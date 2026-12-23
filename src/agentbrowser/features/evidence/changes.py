@@ -8,6 +8,7 @@ from typing import Any, Generic, Literal
 from agentbrowser.contracts.errors import AgentBrowserError
 from agentbrowser.contracts.types import RefT, SnapshotT
 from agentbrowser.features.evidence.models import SnapshotData
+from agentbrowser.features.evidence.observation import Observation
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,18 +34,24 @@ class SnapshotDiff:
 
 @dataclass(frozen=True, slots=True)
 class ActionResult(Generic[RefT, SnapshotT]):
-    """Before/after evidence for an agent action."""
+    """Before/after evidence for an agent action.
+
+    `observation` is set when the action ran with `observe=True`. It is `None`
+    after the action itself paused for confirmation.
+    """
 
     action: str
     target: RefT
     before: SnapshotT
     after: SnapshotT
     diff: SnapshotDiff
+    observation: Observation | None = None
 
     def __repr__(self) -> str:
         return (
             f"ActionResult(action={self.action!r}, target={self.target!r}, "
-            f"before={self.before!r}, after={self.after!r}, diff={self.diff!r})"
+            f"before={self.before!r}, after={self.after!r}, diff={self.diff!r}, "
+            f"observation={self.observation!r})"
         )
 
 
@@ -56,10 +63,11 @@ class ActionTransitionError(AgentBrowserError, Generic[RefT, SnapshotT]):
         *,
         action: str,
         target: RefT,
-        stage: Literal["wait", "snapshot", "diff"],
+        stage: Literal["observation", "wait", "snapshot", "diff"],
         before: SnapshotT,
         after: SnapshotT | None,
         cause: BaseException,
+        observation: Observation | None = None,
     ) -> None:
         super().__init__(f"{action} completed, then {stage} failed: {cause}")
         self.action = action
@@ -68,6 +76,7 @@ class ActionTransitionError(AgentBrowserError, Generic[RefT, SnapshotT]):
         self.before = before
         self.after = after
         self.cause = cause
+        self.observation = observation
 
 
 def diff_snapshot_data(before: SnapshotData, after: SnapshotData) -> SnapshotDiff:

@@ -43,6 +43,41 @@ class BrowserError(AgentBrowserError):
         self.code = code or _error_code_from_response(response)
 
 
+class EngineUnavailableError(BrowserError):
+    """Raised when the selected engine, driver, or provider cannot start.
+
+    `code` is `engine_not_installed`, `engine_unsupported_version`,
+    `driver_not_installed`, `driver_failed_to_start`,
+    `remote_automation_disabled`, `unknown_engine`, or `unknown_provider`.
+    """
+
+
+class UnsupportedActionError(BrowserError):
+    """Raised when the browser's protocol does not implement an action.
+
+    `action` names the native action and `code` is `action_unsupported`.
+    """
+
+
+_ERROR_TYPES: Mapping[str, type[BrowserError]] = {
+    "engine_not_installed": EngineUnavailableError,
+    "engine_unsupported_version": EngineUnavailableError,
+    "driver_not_installed": EngineUnavailableError,
+    "driver_failed_to_start": EngineUnavailableError,
+    "remote_automation_disabled": EngineUnavailableError,
+    "unknown_engine": EngineUnavailableError,
+    "unknown_provider": EngineUnavailableError,
+    "action_unsupported": UnsupportedActionError,
+}
+
+
+def native_error(action: str, message: str, response: Mapping[str, Any]) -> BrowserError:
+    """Return the typed error for an unsuccessful native response."""
+    code = _error_code_from_response(response)
+    error_type = _ERROR_TYPES.get(code, BrowserError) if code is not None else BrowserError
+    return error_type(action, message, response)
+
+
 class FrameLookupError(AgentBrowserError, LookupError):
     """Raised when frame criteria have no unique match in one parent scope."""
 
