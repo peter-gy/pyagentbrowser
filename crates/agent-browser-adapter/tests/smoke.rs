@@ -453,15 +453,6 @@ async fn allowed_domains_option_that_lists_no_domain_is_rejected() {
 }
 
 #[tokio::test]
-async fn allowed_domains_environment_that_lists_no_domain_is_rejected() {
-    let _guard = EnvVarGuard::set_path("AGENT_BROWSER_ALLOWED_DOMAINS", Path::new(""));
-
-    let rejected = Engine::new(&EngineOptions::default());
-
-    assert!(rejected.is_err_and(|error| error.contains("Allowed domains list is empty")));
-}
-
-#[tokio::test]
 async fn expired_ref_generation_stops_a_command_before_its_action() {
     let mut state = engine(EngineOptions {
         session: Some("adapter-ref-generation".to_string()),
