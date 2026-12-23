@@ -11,7 +11,9 @@ from agentbrowser import (
     Browser,
     BrowserError,
     LaunchOptions,
+    RestoreOptions,
     SessionOptions,
+    StaleRefError,
     UnsupportedActionError,
     Wait,
 )
@@ -107,6 +109,69 @@ def test_firefox_refuses_chrome_only_actions(firefox: Browser, page_url: str) ->
     assert audit.value.action == "a11y"
     assert direct.value.action == "cdp_url"
     assert firefox.page.title() == "Firefox page"
+
+
+def test_firefox_ref_rejects_a_replacement_element(firefox: Browser, page_url: str) -> None:
+    firefox.page.open(page_url)
+    reference = firefox.page.observe().one(role="button", name="Run")
+    firefox.page.evaluate(
+        "document.querySelector('button').outerHTML = "
+        "'<button onclick=\"window.replaced = true\">Run</button>'"
+    )
+
+    with pytest.raises(StaleRefError):
+        reference.click()
+
+    assert firefox.page.evaluate("Boolean(window.replaced)") is False
+
+
+def test_firefox_annotated_capture_keeps_held_refs(
+    firefox: Browser, page_url: str, tmp_path: Path
+) -> None:
+    firefox.page.open(page_url)
+    reference = firefox.page.observe().one(role="button", name="Run")
+
+    captured = firefox.page.capture.screenshot(tmp_path / "labels.png", annotate=True)
+
+    assert any(label.name == "Run" for label in captured.annotations)
+    assert reference.text() == "Run"
+
+
+def test_firefox_frame_evidence_names_the_frame(firefox: Browser, page_url: str) -> None:
+    firefox.page.open(page_url)
+    frame = firefox.page.frames.get(name="preview")
+    frame.wait_for_url("**/frame.html", timeout_ms=5_000)
+
+    assert frame.observe().url == page_url.replace("index", "frame")
+    assert frame.geometry().scope.url == page_url.replace("index", "frame")
+
+
+def test_firefox_reports_unsupported_options_with_one_error(
+    firefox: Browser, page_url: str, tmp_path: Path
+) -> None:
+    firefox.page.open(page_url)
+
+    with pytest.raises(UnsupportedActionError):
+        firefox.page.capture.screenshot_if_changed(tmp_path / "changed.png")
+    with pytest.raises(UnsupportedActionError):
+        firefox.emulation.media(media="print")
+
+
+def test_firefox_session_saves_its_state_while_idle(firefox_path: Path, page_url: str) -> None:
+    key = f"firefox-autosave-{time.monotonic_ns()}"
+    session = SessionOptions(
+        session_id=key,
+        restore=RestoreOptions(key, save="always", autosave_interval_ms=100),
+    )
+    options = LaunchOptions(engine="firefox", executable_path=firefox_path)
+    with Browser.launch(options, session=session) as browser:
+        browser.page.open(page_url)
+        browser.page.evaluate("localStorage.setItem('kept', 'yes')")
+        deadline = time.monotonic() + 15
+        while browser.session.status().save_status != "saved":
+            assert time.monotonic() < deadline, browser.session.status()
+            time.sleep(0.2)
+        browser.state.clear(restore_key=key)
 
 
 def test_attached_firefox_survives_close(firefox_path: Path, tmp_path: Path) -> None:

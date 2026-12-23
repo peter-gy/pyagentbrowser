@@ -232,4 +232,7 @@ class _Document:
         return self._executor.execute(command)
 
     def __repr__(self) -> str:
-        return f"{type(self).__name__}(target_id={self.target_id!r}, frame_id={self.frame_id!r})"
+        fields = [f"target_id={self.target_id!r}", f"frame_id={self.frame_id!r}"]
+        if self.frame_id is not None:
+            fields += [f"frame_name={self.frame_name!r}", f"frame_url={self.frame_url!r}"]
+        return f"{type(self).__name__}({', '.join(fields)})"

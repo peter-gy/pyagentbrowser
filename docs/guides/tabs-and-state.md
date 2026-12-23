@@ -31,6 +31,7 @@ Retain a `Page` when work must stay on one target across tab changes:
 
 ```python
 report_page = browser.tabs.get(label="report")
+report_page.wait_for_load_state()
 browser.tabs.switch(label="settings")
 print(report_page.title())
 ```
@@ -40,7 +41,7 @@ selection follows the session's `tab_switch` policy and can require
 confirmation. Reading `browser.page` acquires a new handle for the configured
 target or the current active target.
 
-`tabs.new()` always creates a tab and forwards its optional URL as given. `tabs.open()` normalizes host-like URLs and can reuse a label. `wait_until` applies when a labeled tab is reused and navigated. Newly created tabs return after the native creation action, so wait on the required page state explicitly.
+`tabs.new()` always creates a tab. `tabs.open()` can reuse a label. Both add a missing scheme, HTTP for loopback hosts and HTTPS for others. `wait_until` applies when a labeled tab is reused and navigated. Newly created tabs return after the native creation action, so wait on the required page state explicitly.
 
 ## Choose how a tab runs in the background
 
@@ -70,7 +71,7 @@ with Browser.attach(9222, session=session) as browser:
 
 The named session restores its page target binding across native restarts. A target closed by another client raises `BrowserError` with `code="tab_gone"`. Recovery data contains the target ID and can contain a sanitized last URL.
 
-`tabs.list()` includes tabs that another live session pinned. `tabs.switch()`, `tabs.close()`, and `tabs.keep()` on such a tab raise `BrowserError` with a message that starts with `tab_locked` and names the owning session.
+`tabs.list()` includes tabs that another live session pinned. `tabs.switch()`, `tabs.close()`, and `tabs.keep()` on such a tab raise `BrowserError` with `code="tab_locked"` and a message that names the owning session.
 
 ## Choose a persistence model
 

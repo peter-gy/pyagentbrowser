@@ -109,14 +109,16 @@ class ConfirmationRequired(BrowserError, Generic[T]):
         response: Mapping[str, Any],
     ) -> None:
         confirmation_id = data.get("confirmation_id") or response.get("id")
-        super().__init__(
-            action,
-            f"confirmation required for {action}",
-            response,
+        self.policy_action = policy_action(data, action)
+        command = "" if self.policy_action == action else f" (command {action})"
+        message = (
+            f"{self.policy_action}{command} needs confirmation. "
+            "Continue with pending.confirm() or reject with pending.deny()"
         )
+        super().__init__(action, message, response)
+        self.args = (message,)
         self.confirmation_id = str(confirmation_id) if confirmation_id is not None else None
         self.data = dict(data)
-        self.policy_action = policy_action(data, action)
         self.pending = cast(T, None)
 
 

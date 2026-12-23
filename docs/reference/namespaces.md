@@ -34,7 +34,7 @@ frame scope.
 
 | Method | Contract |
 | --- | --- |
-| `open(url, *, wait_until="load")` | Normalize a host-like URL and navigate. Returns `None`. |
+| `open(url, *, wait_until="load")` | Add a missing scheme, HTTP for loopback hosts and HTTPS for others, and navigate. Returns `None`. |
 | `title()` | Return this document's title. |
 | `url()` | Return this document's URL. |
 | `content()` | Return this document's HTML. |
@@ -107,7 +107,7 @@ capture belong to the owning page.
 | --- | --- |
 | `list()` | Return open tabs as `tuple[TabInfo, ...]`. |
 | `get(*, id=None, label=None, index=None)` | Return a `Page` bound to one exact browser target. |
-| `new(url=None, *, label=None)` | Create a tab. The optional URL is forwarded as given. |
+| `new(url=None, *, label=None)` | Create a tab. An optional host-like URL is normalized. |
 | `open(url, *, label=None, reuse=True, wait_until="load")` | Normalize and open a URL. Reuse a matching label by default. `wait_until` applies to reused-tab navigation, while new-tab creation requires an explicit readiness wait. |
 | `switch(*, id=None, label=None, index=None)` | Switch by exactly one selector and return `TabSwitchResult`. `index=1` maps to stable ID `t1` and is not positional. |
 | `close(*, id=None, label=None, index=None)` | Close a selected or active tab and return `TabCloseResult`. Numeric `index` maps to the stable `tN` suffix. |

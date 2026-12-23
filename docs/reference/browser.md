@@ -61,8 +61,8 @@ Closing releases controller-owned browser, dashboard stream, direct CDP, confirm
 | `content()` | `str` | Return this document's HTML. |
 | `evaluate(script)` | JSON-compatible value | Evaluate JavaScript through the native engine. |
 | `wait_for_text(text, *, timeout_ms=None)` | `None` | Wait for page text. |
-| `wait_for_url(url, *, timeout_ms=None)` | `None` | Wait for a native URL pattern. |
-| `wait_for_load(state="load")` | `None` | Wait for a load state. |
+| `wait_for_url(pattern, *, timeout_ms=None)` | `None` | Wait for a native URL pattern. |
+| `wait_for_load_state(state="load")` | `None` | Wait for a load state. |
 
 `browser.page` also provides document replacement, history, readiness, selector,
 function, frame, capture, scrolling, and geometry operations.
@@ -123,21 +123,21 @@ When attaching, `launch` accepts `engine`, `user_agent`, `download_path`, `color
 | `session_id` | `None` | Name the native session and its optional pinned tab binding. Accepts letters, digits, hyphens, and underscores. |
 | `restore` | `None` | Configure keyed restore persistence. |
 | `namespace` | `None` | Separate native control and saved-state paths. |
-| `timeout` | `15.0` | Set the default timeout in seconds. `None` disables it. |
+| `timeout` | `15.0` | Set the default timeout for navigation and waits, in seconds. `None` disables it. |
 | `allowed_domains` | `None` | Restrict exact hosts and wildcard suffixes. `None` runs without containment. |
-| `action_policy` | `None` | Load a JSON policy with exact native action names. |
-| `confirm_actions` | `()` | Request confirmation for exact native action names. |
+| `action_policy` | `None` | Load a JSON policy that names native actions or categories. |
+| `confirm_actions` | `()` | Request confirmation for native actions or categories. |
 | `auto_dialogs` | `True` | Enable automatic JavaScript dialog handling. |
 | `pin_tab` | `None` | Leave sticky session state unchanged. `True` enables and persists strict binding. `False` disables it. |
 | `dashboard` | `None` | Configure dashboard observability before startup. |
 
-The timeout must be non-negative. Domain and action entries must contain text. Sequence fields reject scalar strings.
+The timeout must be non-negative. Evaluation and other page reads use the engine's own limit of 30 seconds. Domain and action entries must contain text, and an action entry that names no action or category raises `ValueError`. Sequence fields reject scalar strings.
 
 A supplied `allowed_domains` sequence must name at least one domain. An empty sequence raises `ValueError`, and so does an `AGENT_BROWSER_ALLOWED_DOMAINS` variable that is set and lists no domain.
 
 `allowed_domains` requires a fresh browser context. It conflicts with keyed restore, storage-state replay, profiles, attachment, auto-connect, the `ios`, `safari`, and `ladybird` providers, and browser arguments that can open pages before containment. A provider plugin that connects straight to one page fails at launch with `BrowserError`.
 
-See [Safety model](/concepts/safety#confirm-selected-actions) for the policy schema, evaluation order, exact-name rule, and confirmation replay behavior.
+See [Safety model](/concepts/safety#confirm-selected-actions) for the policy schema, categories, evaluation order, and confirmation replay behavior.
 
 ## `RestoreOptions`
 

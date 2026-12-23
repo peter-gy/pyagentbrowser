@@ -78,11 +78,11 @@ Evaluation awaits promises and returns values by value. JavaScript exceptions ra
 ## Send a raw protocol method
 
 ```python
-result = browser.cdp.send("Runtime.evaluate", {"expression": "2 + 2"})
-print(result)
+result = browser.cdp.send("Browser.getVersion")
+print(result["product"])
 ```
 
-`browser.cdp.send()` writes directly to Chrome. Raw CDP methods skip the
+`browser.cdp.send()` writes directly to the browser endpoint, so it takes browser-level methods. Pass `session_id` for a method that acts on a page, such as `Runtime.evaluate`. Raw CDP methods skip the
 session's action-policy and confirmation rules. The contained browser context retains its network filter, but a raw
 method can change browser state that the controller does not track. Prefer the
 typed or native-action path for navigation, target creation, state changes, and

@@ -80,7 +80,7 @@ Use [`page.find`](docs/guides/interact.md) for live element queries and
   structured snapshots and action results.
 - **Choose a browser.** Launch Chrome or
   [Firefox](docs/guides/engines.md), or attach to a running browser by port or
-  URL. The same page, frame, and ref methods drive each one.
+  URL. Page, frame, and ref handles work the same way on each one.
 - **Manage sessions.** Work with tabs, cookies, saved state, and explicit
   cleanup.
 - **Control actions.** Configure domain restrictions and confirmation policy

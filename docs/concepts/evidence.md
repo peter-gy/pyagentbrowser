@@ -28,6 +28,10 @@ Repeated snapshots preserve a ref ID while the same DOM element remains in the
 same document. Replacing the element, navigating its page or frame, or closing
 its browser scope makes the retained `Ref` stale.
 
+Chrome keeps the refs of a tab while another tab is active, so handles of
+several tabs can each hold refs. On Firefox, using another tab expires them.
+Observe the page again after returning to it.
+
 Focused snippets that start from `snapshot` or `link` are partial. Run them inside an active `Browser` context such as the preceding example.
 
 ## Select refs from observed content
@@ -99,7 +103,7 @@ with Browser.launch() as browser:
     print(result.observation.network.failed)
 ```
 
-The wait ends after 100 milliseconds without new activity, or after 1.5 seconds. `network.settled` is false when requests were still open or the report is incomplete, and `network.pending` lists the first five open ones. `network.failed` lists the first five HTTP responses of 400 or above and transport failures. `page_errors` holds up to three uncaught exceptions. Request URLs leave out query strings.
+The wait ends after 100 milliseconds without new activity, or after 1.5 seconds. `network.settled` is false when requests were still open or the report is incomplete, and `network.pending` lists the first five open ones. `network.failed` lists the first five HTTP responses of 400 or above and transport failures. `page_errors` holds up to three uncaught exceptions. Request URLs leave out the scheme and the query string, and a request to the page's own origin is a path such as `/missing.json`. Use [`browser.network.requests()`](/guides/network-and-diagnostics) for complete URLs.
 
 The observation runs before `wait`, and the after snapshot follows both. `ActionResult.observation` is `None` without `observe=True`, and after the action itself paused for confirmation. `Observation.network` is `None` when the [action policy](/concepts/safety) denies request data or the browser is not driven over the Chrome DevTools Protocol. `Observation.skipped` names the reason when an open dialog or the policy prevented the engine's own snapshot.
 

@@ -61,9 +61,8 @@ class Controller:
     def _ref_generation(self) -> int:
         return self._state.generation
 
-    @_ref_generation.setter
-    def _ref_generation(self, value: int) -> None:
-        self._state.generation = value
+    def _generation_of(self, target_id: str | None) -> int:
+        return self._state.generation_of(target_id)
 
     @property
     def _launched(self) -> bool:

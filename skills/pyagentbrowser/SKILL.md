@@ -146,9 +146,9 @@ firefox = ab.Browser.launch(ab.LaunchOptions(engine="firefox"))
 running = ab.Browser.attach(9222)
 ```
 
-The page, frame, ref, and tab methods are the same on each one. Accessibility
-audits, WebMCP, and `browser.cdp` need Chrome and raise `UnsupportedActionError`
-elsewhere. Saved flows need Chrome too.
+Page, frame, ref, and tab handles work the same way on each one. Accessibility
+audits, WebMCP, `page.set_content()`, and `browser.cdp` need Chrome and raise
+`UnsupportedActionError` on Firefox. Saved flows need Chrome too.
 
 ## Read and capture
 

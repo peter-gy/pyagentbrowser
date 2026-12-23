@@ -21,6 +21,7 @@ from agentbrowser.contracts.protocol import BrowserResponse
 class CommandState:
     pending_invalidations: set[str] = field(default_factory=set)
     generation: int = 0
+    generations: dict[str, int] = field(default_factory=dict)
     target_id: str | None = None
     launched: bool = False
 
@@ -51,6 +52,16 @@ class CommandState:
         if enabled and next_id is not None:
             self.pending_invalidations.add(next_id)
 
+    def generation_of(self, target_id: str | None) -> int:
+        """Return the ref generation last reported for a tab.
+
+        The engine keeps the refs of a tab that stops being active, so using
+        one tab does not expire the refs of another.
+        """
+        if target_id is None:
+            return self.generation
+        return self.generations.get(target_id, self.generation)
+
     def record_metadata(self, response: BrowserResponse) -> bool:
         generation = response.raw.get("refGeneration")
         if isinstance(generation, int):
@@ -59,6 +70,8 @@ class CommandState:
         if isinstance(target_id, str):
             self.target_id = target_id
             self.launched = True
+            if isinstance(generation, int):
+                self.generations[target_id] = generation
         return bool(response.raw.get("scopeSwitched"))
 
     def record_success(

@@ -32,7 +32,7 @@ Chrome and Firefox launch with smooth scrolling off, and input commands return a
 
 ### Take a new snapshot after a page load
 
-A ref from a replaced document raises `StaleRefError`. A replaced iframe expires only the refs inside it. `page.back()` and `page.forward()` restore the earlier refs when the browser restores the page from its [Back/Forward Cache](https://web.dev/articles/bfcache).
+A ref from a replaced document raises `StaleRefError`. A replaced iframe expires only the refs inside it, and on Chrome the refs of one tab stay valid while another tab is active. `page.back()` and `page.forward()` restore the earlier refs when the browser restores the page from its [Back/Forward Cache](https://web.dev/articles/bfcache).
 
 ### Catch `FormRefusedError` for a control that refuses an action
 
@@ -52,7 +52,7 @@ The path suffix selects the screenshot format. A `format` that conflicts with th
 
 ### Review policy entries that name a category member
 
-The engine maps every action to a policy category, and an action name now covers its whole category. A `click` rule also covers `dblclick`, for example. `page.wait_for_function()` runs page script, so a policy with an allow list must allow `evaluate` as well as `wait`. [Browser safety](/concepts/safety) lists the categories.
+The engine maps every action to a policy category, and an action name now covers its whole category. An entry in `confirm_actions` or a policy file that names no action or category raises `ValueError`. A `click` rule also covers `dblclick`, for example. `page.wait_for_function()` runs page script, so a policy with an allow list must allow `evaluate` as well as `wait`. [Browser safety](/concepts/safety) lists the categories.
 
 ### Clear stored state by target
 
@@ -70,7 +70,11 @@ The engine ignores the top-level `pinTab`, `restoreKey`, `restoreSave`, and `res
 
 ### Read frames from `frames` in raw `frame` listings
 
-`browser.native.data("frame", list=True)` returns `frames`, a flat list of `frameId`, `parentFrameId`, `name`, and `url`. `frameTree` and `oopifFrameTrees` are gone. `browser.page.frames.tree()` is unchanged.
+`browser.native.data("frame", list=True)` returns `frames`, a flat list of `frameId`, `parentFrameId`, `name`, and `url`. `frameTree` and `oopifFrameTrees` are gone. A frame URL now includes its fragment, so `frames.get(url=...)` must include it too.
+
+### Open loopback hosts over HTTP
+
+`page.open("localhost:8000")` opens `http://localhost:8000`. Other hosts without a scheme still use HTTPS. `tabs.new()` adds the scheme by the same rule.
 
 ### Load the `vercel` skill
 
@@ -88,7 +92,8 @@ import pytest
 from agentbrowser import EngineWarning
 
 with pytest.warns(EngineWarning, match="dialog is blocking the page"):
-    publish.click()
+    browser.page.find.role("button", name="Publish").click()
+browser.dialogs.accept()
 ```
 
 ```toml

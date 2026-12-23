@@ -26,7 +26,7 @@ Done
 firefox
 ```
 
-The engine looks for Firefox on `PATH` and in the standard install locations. Set `executable_path` to select one binary. `ensure_installed()` prepares Chrome only, so install Firefox yourself. The Snap package fails with `engine_unsupported_version` because it cannot use temporary profiles. Use the [Mozilla build](https://www.mozilla.org/firefox/) on those systems.
+The engine looks for Firefox on `PATH` and in the standard install locations. Set `executable_path` to select one binary. `ensure_installed()` prepares Chrome only, so install Firefox yourself. The Snap package, which Ubuntu installs by default, fails with `engine_unsupported_version` or `driver_failed_to_start` because it cannot use temporary profiles. Use the [Mozilla build](https://www.mozilla.org/firefox/) on those systems.
 
 Each launch uses a fresh temporary profile and deletes it on close. `LaunchOptions` rejects `profile`, `extensions`, `args`, `allow_file_access`, `webgpu`, `ca_cert`, `capture`, and `provider` with `ValueError` when the engine is Firefox. `SessionOptions.allowed_domains` works on a launched Firefox.
 
@@ -70,7 +70,14 @@ else:
 | `unknown_engine` | `AGENT_BROWSER_ENGINE` names an engine the pinned release does not support. |
 | `unknown_provider` | No built-in provider or configured plugin has that name. |
 
-Accessibility audits, WebMCP, tracing, recording, and `browser.cdp` require a CDP browser. On Firefox or a WebDriver session they raise `UnsupportedActionError`, and the session stays usable. `page.set_content()` raises it on Firefox. Open a `data:` URL there. Saved flows also require a CDP browser, and replay fails with `BrowserError`.
+On Firefox and WebDriver sessions these raise `UnsupportedActionError`, and the session stays usable:
+
+- `browser.cdp`, `browser.webmcp`, and `browser.tabs.keep()`
+- `diagnostics.accessibility()`, `diagnostics.vitals()`, and the React, trace, and profiler actions
+- `scripts.add_init()` and recording
+- on Firefox, `page.set_content()`, `scripts.add()`, `scripts.add_style()`, `browser.clipboard`, `browser.activate()`, `capture.screenshot_if_changed()`, and print media
+
+Open a `data:` URL in place of `page.set_content()` on Firefox. Saved flows also need Chrome, and replay fails with `BrowserError`.
 
 ## Attach to a running browser
 

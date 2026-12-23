@@ -63,7 +63,7 @@ Confirmation replay loads the current policy and checks target domains again.
 }
 ```
 
-Each entry names a native action or a category. `SessionOptions.confirm_actions` takes the same names. Names ignore case, and an entry applies to typed methods and raw native calls alike.
+Each entry names a native action or a category. `SessionOptions.confirm_actions` takes the same names. Names ignore case, and an entry applies to typed methods and raw native calls alike. A name that matches no action raises `ValueError` when the session starts, so a typo cannot disable a rule.
 
 | Category | Native actions |
 | --- | --- |
@@ -93,6 +93,7 @@ Some commands are checked under more than one name. A rule for any of them appli
 | Call | Also checked as |
 | --- | --- |
 | A semantic query, such as `page.find.role("button").click()` | The action on the match: `click`, `fill`, `check`, `hover`, or `gettext` |
+| `Frame.title()`, `Frame.url()`, `Frame.content()`, `frames.get(selector=...)`, `scroll.by()`, `geometry()`, and `ready()` | Only as `evaluate`, because they read the document with a script |
 | `page.wait_for_function()`, and raw `waitforfunction`, `addscript`, or `setcontent` | `evaluate` |
 | `a11y` with a URL, `vitals`, `diff_url`, `state_load`, `tab_new` with a URL, a recording with a URL, and `auth_login` that opens the sign-in page | `navigate` |
 | Raw `keyboard` | `keyboard_type` when it types text, `keyboard_key` when it sends a key event. A `keyboard` entry covers both. |

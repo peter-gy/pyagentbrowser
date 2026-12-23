@@ -17,7 +17,7 @@ Public result models are frozen dataclasses unless this page states otherwise. M
 | `ActionResult` | `action`, `target`, `before`, `after`, `diff`, and optional `observation` for one completed ref mutation. |
 | `Observation` | Optional `network`, `page_errors`, `skipped` reason, `error`, `warning`, and raw data for a mutation run with `observe=True`. |
 | `ObservedNetwork` | `settled`, `waited_ms`, `requests` count, the first five `pending` and `failed` requests, `pending_more`, and `failed_more`. |
-| `ObservedRequest` | `method`, `url` without its query, and `status` or `error` for a failure. |
+| `ObservedRequest` | `method`, `url` as host and path or a path on the page's own origin, and `status` or `error` for a failure. |
 | `SnapshotDiff` | Unified `text`, addition, removal, and unchanged counts, `changed`, and raw source values. |
 | `Wait` | One post-action text, URL, load, or ordered combined condition. |
 

@@ -154,6 +154,7 @@ def test_stale_native_ref_replay_preserves_the_active_tab(chrome_path: Path) -> 
         first = browser.page
         snapshot = first.observe()
         reference = snapshot.one(role="button", name="Run")
+        first.open("data:text/html," + quote("<title>Reopened</title><button>Run</button>"))
         browser.tabs.new("data:text/html," + quote("<title>Second</title>"))
         with pytest.raises(BrowserError) as caught:
             browser.native.data(

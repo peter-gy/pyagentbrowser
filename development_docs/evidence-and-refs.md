@@ -24,7 +24,11 @@ can invalidate the native ID even while the Python object still exists.
 
 The native response supplies the ref-map generation stored by each snapshot.
 Ref commands carry that generation into dispatch so a later observation cannot
-reuse an ID for a different element. Snapshot refresh and transition capture
+reuse an ID for a different element. The engine keeps one generation per main
+document. On Chrome it keeps the refs of a tab that stops being active and
+restores them with their generation when a command returns to that tab, so
+`CommandState` tracks the last generation of each tab. The engine makes the
+final check, because a tab can navigate in the background. Snapshot refresh and transition capture
 retain the producing page and frame handle.
 
 `Snapshot.document` and `Ref.document` expose that handle. Evidence commands use

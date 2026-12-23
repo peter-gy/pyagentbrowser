@@ -102,7 +102,7 @@ def test_state_show_requires_every_native_field(field: str) -> None:
     [
         (
             {"path": Path("/state/app.json")},
-            {"path": "/state/app.json"},
+            {"path": str(Path("/state/app.json"))},
             {"deleted": "/state/app.json"},
             StateClearResult(deleted=1),
         ),

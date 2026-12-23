@@ -18,7 +18,12 @@ from agentbrowser.features.tabs.codec import (
     tabs_from_data,
 )
 from agentbrowser.features.tabs.models import TabCloseResult, TabInfo, TabKeep, TabSwitchResult
-from agentbrowser.features.tabs.shared import _keep_mode, _tab_selector, _tab_with_label
+from agentbrowser.features.tabs.shared import (
+    _keep_mode,
+    _no_tab_message,
+    _tab_selector,
+    _tab_with_label,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,7 +74,7 @@ class AsyncTabs:
         else:
             matches = [tab for tab in tabs if id in {tab.id, tab.target_id}]
         if not matches:
-            raise LookupError("no browser page matched the requested tab")
+            raise LookupError(_no_tab_message(tabs, id=id, label=label, index=index))
         if len(matches) > 1:
             raise LookupError("multiple browser pages matched the requested tab")
         tab = matches[0]
@@ -83,7 +88,12 @@ class AsyncTabs:
         """Open a new tab and return its metadata."""
         return await self.executor.execute(
             Command(
-                "tab_new", {"url": optional(url), "label": optional(label)}, decode=tab_from_data
+                "tab_new",
+                {
+                    "url": optional(normalize_url(url) if url is not None else None),
+                    "label": optional(label),
+                },
+                decode=tab_from_data,
             )
         )
 

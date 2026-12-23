@@ -43,7 +43,7 @@ This snippet is partial. `site` is a page that fetches `/api/search?q=...` from 
 - `flows.start()` begins the recording on the open page without relaunching the browser.
 - `flows.steps()` returns the `FlowRecording`: one `FlowStep` per recorded command with its request count.
 - `flows.save(name, params={"q": "stove"})` keeps the first-party JSON requests and turns the recorded value `stove` into the parameter `q`. The value must fill a whole path segment, query value, header, or body field of a saved request. `save()` raises `BrowserError` when it fills none.
-- `flows.run(name, params={"q": "lamp"})` sends the saved requests with the new value and returns a `FlowRun`. The second controller never launched a browser, because a direct HTTP request answered the run.
+- `flows.run(name, params={"q": "lamp"})` sends the saved requests with the new value and returns a `FlowRun`. A parameter you leave out keeps its recorded value, so a flow that writes repeats the recorded write. The second controller never launched a browser, because a direct HTTP request answered the run.
 
 ## Control the recording
 

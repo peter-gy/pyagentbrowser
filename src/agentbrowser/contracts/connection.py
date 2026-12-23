@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -95,7 +96,11 @@ def proxy_value(
     return value
 
 
+_LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "[::1]")
+
+
 def normalize_url(url: str) -> str:
+    """Add a scheme to a host-like URL: HTTP for loopback, HTTPS elsewhere."""
     lowered = url.lower()
     if lowered.startswith(
         (
@@ -109,4 +114,6 @@ def normalize_url(url: str) -> str:
         )
     ):
         return url
-    return f"https://{url}"
+    host = re.split(r"[/?#]", lowered, maxsplit=1)[0]
+    loopback = any(host == name or host.startswith(f"{name}:") for name in _LOOPBACK_HOSTS)
+    return f"{'http' if loopback else 'https'}://{url}"
