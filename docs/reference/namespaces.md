@@ -34,7 +34,7 @@ frame scope.
 
 | Method | Contract |
 | --- | --- |
-| `open(url, *, wait_until="load")` | Normalize a host-like URL and navigate. Returns `None`. |
+| `open(url, *, wait_until="load")` | Add a missing scheme, HTTP for loopback hosts and HTTPS for others, and navigate. Returns `None`. |
 | `title()` | Return this document's title. |
 | `url()` | Return this document's URL. |
 | `content()` | Return this document's HTML. |
@@ -42,13 +42,16 @@ frame scope.
 | `evaluate(script)` | Evaluate JavaScript in this document's default execution context, await promises, and return the JSON value. `NaN`, `Infinity`, `-Infinity`, and `-0` become `float`, a `BigInt` becomes `int`, and `undefined` becomes `None`. |
 | `read(url=None, *, mode=None, filter=None, timeout_ms=None, headers=None, allowed_domains=None)` | Return `ReadResult` for an explicit URL or this page's rendered document. |
 | `ready(*, timeout_ms=None, min_text_length=1)` | Wait for minimum body text. |
-| `back()`, `forward()`, `reload()` | Navigate history and invalidate direct CDP frame and execution-context handles. |
+| `back()`, `forward()` | Step through history and return `HistoryResult`. Invalidates direct CDP frame and execution-context handles. |
+| `reload()` | Reload the page. Invalidates direct CDP frame and execution-context handles. |
 | `wait_for_text(text, *, timeout_ms=None)` | Wait for text. |
 | `wait_for_selector(selector, *, state="visible", timeout_ms=None)` | Wait for attached, detached, hidden, or visible selector state. |
 | `wait_for_url(pattern, *, timeout_ms=None)` | Wait for a URL pattern. |
 | `wait_for_function(predicate, *, timeout_ms=None)` | Wait for a JavaScript predicate. |
 | `wait_for_load_state(state="load")` | Wait for a load state. |
 | `observe(spec=None)` | Capture a `Snapshot` bound to this page or frame. |
+| `upload(selector, *files)` | Set the files of a file input. Relative paths resolve against the Python process working directory. |
+| `scroll.by(*, x=0, y=0, selector=None)` | Scroll a document or container at once and return `ScrollResult`. |
 | `geometry(selector=None)` | Measure bounds, client size, scroll size, and overflow for a document or element. |
 | `frames.tree()` | Return descendant frame handles with browser frame IDs, names, URLs, and parent IDs. |
 | `frames.get(*, id=None, selector=None, name=None, url=None)` | Resolve exactly one frame. ID, name, and URL search descendants. A selector resolves an owning element in this document. |
@@ -76,26 +79,27 @@ operations.
 | `title(text, *, exact=False)` | Title attribute |
 | `test_id(test_id)` | `data-testid` attribute |
 
-`Query.click()`, `fill(value)`, `check()`, and `hover()` return the query. `Query.text()` returns a string.
+`Query.click(*, button="left", modifiers=())`, `dblclick(*, button="left", modifiers=())`, `fill(value)`, `check()`, and `hover()` return the query. `Query.text()` returns a string. A refused `fill` or `check` raises `FormRefusedError`.
 
 ## `page.capture`, `browser.diff`, and `browser.downloads`
 
 | Method | Contract |
 | --- | --- |
-| `capture.screenshot(path=None, *, selector=None, full_page=False, annotate=False, output_dir=None, format="png", quality=None, wait_ms=100)` | Write a PNG or JPEG screenshot and return `Screenshot`. JPEG quality ranges from 0 through 100. |
-| `capture.screenshot_if_changed(path=None, *, selector=None, full_page=False, annotate=False, output_dir=None, format="png", quality=None, threshold=0.0, wait_ms=100)` | Compare pixels with the prior capture of the same document and capture mode. Return `ScreenshotObservation`, with an image when the changed-pixel ratio exceeds `threshold`. |
+| `capture.screenshot(path=None, *, selector=None, full_page=False, annotate=False, output_dir=None, format=None, quality=None, wait_ms=100)` | Write a PNG or JPEG screenshot and return `Screenshot`. JPEG quality ranges from 0 through 100. |
+| `capture.screenshot_if_changed(path=None, *, selector=None, full_page=False, annotate=False, output_dir=None, format=None, quality=None, threshold=0.0, wait_ms=100)` | Compare pixels with the prior capture of the same document and capture mode. Return `ScreenshotObservation`, with an image when the changed-pixel ratio exceeds `threshold`. |
 | `capture.pdf(path=None, *, print_background=True, landscape=False, prefer_css_page_size=False)` | Write a PDF and return its `Path`. |
-| `frame.capture.screenshot(path=None, *, output_dir=None, format="png", quality=None, wait_ms=100)` | Capture the visible frame rectangle, clipped by enclosing frames and overflow containers. |
-| `frame.capture.screenshot_if_changed(path=None, *, output_dir=None, format="png", quality=None, threshold=0.0, wait_ms=100)` | Conditionally capture the visible frame rectangle. Each frame keeps its own comparison baseline. |
-| `diff.snapshot(baseline=None, *, selector=None, compact=False, max_depth=None)` | Compare the active snapshot with text, a path, or a prior baseline. |
+| `frame.capture.screenshot(path=None, *, selector=None, annotate=False, output_dir=None, format=None, quality=None, wait_ms=100)` | Capture the visible frame rectangle, clipped by enclosing frames and overflow containers, or the element that `selector` matches in the frame. Annotation boxes use frame coordinates. |
+| `frame.capture.screenshot_if_changed(path=None, *, selector=None, annotate=False, output_dir=None, format=None, quality=None, threshold=0.0, wait_ms=100)` | Conditionally capture the visible frame rectangle. Each frame keeps its own comparison baseline. |
+| `diff.snapshot(baseline=None, *, spec=None)` | Compare the active page with a snapshot file, or with the tab's last snapshot. Return `SnapshotDiff`. |
+| `diff.screenshot(baseline, *, output=None, threshold=0.1, selector=None, full_page=False)` | Compare the active page's pixels with an image file. Return `ScreenshotDiff`. |
+| `diff.url(before, after, *, wait_until="load", selector=None, compact=False, max_depth=None, screenshot=False, full_page=False)` | Open two URLs in the active tab, compare them, and return `UrlDiff`. Invalidates direct CDP handles. |
 | `downloads.download(selector, path)` | Click a selector and return the completed download path. |
 | `downloads.wait(path=None, *, timeout_ms=None)` | Wait for the next download. |
 
-`wait_ms` must be non-negative. `threshold` ranges from 0 through 1. Pillow-backed screenshot members require the `images` extra.
+`format` is `png` or `jpeg`. By default the path suffix selects it, and PNG applies to other paths. `wait_ms` must be non-negative. `threshold` ranges from 0 through 1. Pillow-backed screenshot members require the `images` extra.
 
-Screenshot paths expand `~` and create parent directories. A frame screenshot
-captures the rendered frame rectangle. Selector, full-page, annotated, and
-PDF capture belong to the owning page.
+Screenshot paths expand `~` and create parent directories. Full-page and PDF
+capture belong to the owning page.
 
 ## `browser.tabs`
 
@@ -103,10 +107,11 @@ PDF capture belong to the owning page.
 | --- | --- |
 | `list()` | Return open tabs as `tuple[TabInfo, ...]`. |
 | `get(*, id=None, label=None, index=None)` | Return a `Page` bound to one exact browser target. |
-| `new(url=None, *, label=None)` | Create a tab. The optional URL is forwarded as given. |
+| `new(url=None, *, label=None)` | Create a tab. An optional host-like URL is normalized. |
 | `open(url, *, label=None, reuse=True, wait_until="load")` | Normalize and open a URL. Reuse a matching label by default. `wait_until` applies to reused-tab navigation, while new-tab creation requires an explicit readiness wait. |
 | `switch(*, id=None, label=None, index=None)` | Switch by exactly one selector and return `TabSwitchResult`. `index=1` maps to stable ID `t1` and is not positional. |
 | `close(*, id=None, label=None, index=None)` | Close a selected or active tab and return `TabCloseResult`. Numeric `index` maps to the stable `tN` suffix. |
+| `keep(mode, *, id=None, label=None, index=None)` | Run a selected or active tab as `live`, `throttled`, or `frozen` in the background. The active tab cannot be frozen. |
 
 Labels are unique within one session. They start with an ASCII letter and contain letters, digits, hyphens, or underscores.
 
@@ -117,7 +122,7 @@ uses the same setup path.
 
 ## `browser.session`
 
-`session.status() -> SessionStatus` reports native session identity, process state, browser state, restore validation, and the latest persistence result. It can inspect a lazy session before Chrome launches.
+`session.status() -> SessionStatus` reports native session identity, process state, browser state, restore validation, and the latest persistence result. It can inspect a lazy session before the browser launches. `engine` names the launched engine or WebDriver provider. For an attached browser it is `chrome` over CDP, the reported browser name over WebDriver BiDi, and `webdriver` over WebDriver Classic unless `LaunchOptions.engine` names one.
 
 ## `browser.cookies`
 
@@ -133,14 +138,14 @@ Set several cookies in one native call with `browser.native.data("cookies_set", 
 
 | Method | Contract |
 | --- | --- |
-| `storage.get(key=None, *, area="local")` | Read one key or an entire local or session Web Storage area. |
+| `storage.get(key=None, *, area="local")` | Return one string value, or `None` for a missing key. Without `key`, return a mapping of every entry. |
 | `storage.set(key, value, *, area="local")` | Write one storage value. |
 | `storage.clear(*, area="local")` | Clear one storage area. |
 | `state.save(path=None, *, unsafe_export_all=False)` | Write cookies and origin storage to a state file. |
 | `state.load(path, *, unsafe_import_all=False)` | Load a state file and return `StateLoadResult`. Web Storage is written only for the active page's origin. Domain-restricted sessions reject this operation. |
-| `state.list()` | List saved native state records. |
-| `state.show(path)` | Read one saved-state record. |
-| `state.clear(path=None)` | Clear selected saved state. |
+| `state.list()` | Return a `StateFile` for each file in the engine's saved-state directory. |
+| `state.show(path)` | Return `StateFileDetails` with cookie and origin counts and the saved content. |
+| `state.clear(path=None, *, restore_key=None, all=False)` | Delete one file, the files of one restore key, or every saved file, and return `StateClearResult`. Exactly one target is required. |
 | `state.clean(*, days=30)` | Remove saved state older than the requested age. |
 | `state.rename(path, name)` | Rename one saved-state record. |
 
@@ -154,7 +159,7 @@ Set several cookies in one native call with `browser.native.data("cookies_set", 
 | `clear_requests()` | Empty the request capture buffer. |
 | `request(request_id)` | Return one `NetworkRequest` with its response body. |
 | `har_start(*, content="text")` | Start HTTP Archive capture. Content is `text`, `all`, or `none`. |
-| `har_stop(path=None)` | Stop capture and return the written path. |
+| `har_stop(path=None)` | Stop capture and return the written path. Raises `BrowserError` with `code="no_har_recording"` when capture is not running. |
 | `credentials(username, password)` | Set HTTP authentication credentials. |
 
 `RouteResponse(allow_origin=...)` answers CORS preflights from that origin and adds `Access-Control-Allow-Origin` to the mocked response.
@@ -165,10 +170,10 @@ Set several cookies in one native call with `browser.native.data("cookies_set", 
 | --- | --- |
 | `type(text)` | Type text with keyboard events. |
 | `insert_text(text)` | Insert text directly. |
-| `press(key)` | Press a key or chord. |
-| `down(key, *, code=None, text=None)` | Dispatch key-down. |
-| `up(key, *, code=None)` | Dispatch key-up. |
-| `dispatch(event_type, *, key=None, code=None, text=None)` | Dispatch a low-level keyboard event. |
+| `press(key)` | Press a key or chord such as `Control+A`. |
+| `down(key)` | Hold a key. A held modifier applies to later `browser.keyboard` and `browser.mouse` input. |
+| `up(key)` | Release a held key. |
+| `dispatch(event_type, *, key=None, code=None, text=None)` | Send one keyboard event with exactly the given fields. |
 
 ## `browser.mouse`
 
@@ -242,10 +247,12 @@ Supply one inline value or URL according to the method signature.
 
 ## `browser.flows`
 
-Saved flows are experimental in the embedded engine. `steps()` and `save()` need a session launched with `LaunchOptions(capture=["flow"])`.
+Saved flows are experimental in the embedded engine. `steps()` and `save()` need a recording, from `start()` or `LaunchOptions(capture=["flow"])`.
 
 | Method | Contract |
 | --- | --- |
+| `start()` | Record commands and their requests. A running browser is not relaunched. Without a browser, recording begins at the next launch. |
+| `stop()` | End the recording and discard its steps. Emits `EngineWarning` when unsaved steps are discarded. |
 | `steps()` | Return the `FlowRecording` of commands captured so far. |
 | `save(name, *, params=None, description=None, output=None, from_step=None, to_step=None, timeout_ms=None)` | Save recorded steps as a named flow and return `SavedFlow`. Each `params` value found in the recording becomes that parameter. |
 | `run(name, *, params=None, origin=None, allow_writes=(), where=None, fields=(), limit=None, timeout_ms=None)` | Send the flow's requests and return `FlowRun`. Works before a browser is launched. |
@@ -256,6 +263,8 @@ A flow name uses letters, digits, `-`, and `_`. `params` and `where` map strings
 `run()` raises `FlowRunError` when the site stops the run. See [Record and run saved flows](/guides/flows).
 
 ## `browser.cdp`
+
+Every operation requires a CDP browser and raises `UnsupportedActionError` on Firefox and WebDriver sessions.
 
 | Method | Contract |
 | --- | --- |

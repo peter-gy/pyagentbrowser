@@ -3,16 +3,33 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import overload
 
 from agentbrowser.contracts.decode import none, required_path
 from agentbrowser.execution.commands import AsyncExecutor, Command, Executor
-from agentbrowser.features.storage.codec import cookies_from_data, state_load_result_from_data
-from agentbrowser.features.storage.models import Cookie, SameSite, StateLoadResult, StorageArea
+from agentbrowser.features.storage.codec import (
+    cookies_from_data,
+    state_clear_result_from_data,
+    state_file_details_from_data,
+    state_files_from_data,
+    state_load_result_from_data,
+    storage_entries_from_data,
+    storage_value_from_data,
+)
+from agentbrowser.features.storage.models import (
+    Cookie,
+    SameSite,
+    StateClearResult,
+    StateFile,
+    StateFileDetails,
+    StateLoadResult,
+    StorageArea,
+)
 from agentbrowser.features.storage.params import (
     cookies_clear_params,
     cookies_get_params,
     cookies_set_params,
+    state_clear_params,
     state_path_params,
     storage_clear_params,
     storage_get_params,
@@ -154,15 +171,25 @@ class Storage:
 
     executor: Executor
 
-    def get(self, key: str | None = None, *, area: StorageArea = "local") -> Any:
-        """Return one storage value or the whole storage area."""
-        return self.executor.execute(
-            Command(
-                "storage_get",
-                {**storage_get_params(key, area=area)},
-                decode=lambda data: data.get("value") if key is not None else data.get("data", {}),
+    @overload
+    def get(self, key: str, *, area: StorageArea = "local") -> str | None: ...
+
+    @overload
+    def get(self, key: None = None, *, area: StorageArea = "local") -> Mapping[str, str]: ...
+
+    def get(
+        self, key: str | None = None, *, area: StorageArea = "local"
+    ) -> str | None | Mapping[str, str]:
+        """Return one value, or every entry of the storage area when `key` is omitted.
+
+        A key the page never set returns `None`.
+        """
+        params = storage_get_params(key, area=area)
+        if key is None:
+            return self.executor.execute(
+                Command("storage_get", params, decode=storage_entries_from_data)
             )
-        )
+        return self.executor.execute(Command("storage_get", params, decode=storage_value_from_data))
 
     def set(self, key: str, value: str, *, area: StorageArea = "local") -> None:
         """Set one storage value."""
@@ -183,14 +210,26 @@ class AsyncStorage:
 
     executor: AsyncExecutor
 
-    async def get(self, key: str | None = None, *, area: StorageArea = "local") -> Any:
-        """Return one storage value or the whole storage area."""
-        return await self.executor.execute(
-            Command(
-                "storage_get",
-                {**storage_get_params(key, area=area)},
-                decode=lambda data: data.get("value") if key is not None else data.get("data", {}),
+    @overload
+    async def get(self, key: str, *, area: StorageArea = "local") -> str | None: ...
+
+    @overload
+    async def get(self, key: None = None, *, area: StorageArea = "local") -> Mapping[str, str]: ...
+
+    async def get(
+        self, key: str | None = None, *, area: StorageArea = "local"
+    ) -> str | None | Mapping[str, str]:
+        """Return one value, or every entry of the storage area when `key` is omitted.
+
+        A key the page never set returns `None`.
+        """
+        params = storage_get_params(key, area=area)
+        if key is None:
+            return await self.executor.execute(
+                Command("storage_get", params, decode=storage_entries_from_data)
             )
+        return await self.executor.execute(
+            Command("storage_get", params, decode=storage_value_from_data)
         )
 
     async def set(self, key: str, value: str, *, area: StorageArea = "local") -> None:
@@ -235,17 +274,35 @@ class State:
             )
         )
 
-    def list(self) -> Mapping[str, Any]:
-        """List saved storage states."""
-        return self.executor.execute(Command("state_list", {}))
+    def list(self) -> tuple[StateFile, ...]:
+        """Return the state files the engine saved for restore keys and sessions."""
+        return self.executor.execute(Command("state_list", {}, decode=state_files_from_data))
 
-    def show(self, path: str | Path) -> Mapping[str, Any]:
-        """Show metadata for a saved storage state."""
-        return self.executor.execute(Command("state_show", {**state_path_params(path)}))
+    def show(self, path: str | Path) -> StateFileDetails:
+        """Return one state file's metadata, counts, and saved content."""
+        return self.executor.execute(
+            Command("state_show", state_path_params(path), decode=state_file_details_from_data)
+        )
 
-    def clear(self, path: str | Path | None = None) -> None:
-        """Clear one saved state or all saved states."""
-        self.executor.execute(Command("state_clear", {**state_path_params(path)}, decode=none))
+    def clear(
+        self,
+        path: str | Path | None = None,
+        *,
+        restore_key: str | None = None,
+        all: bool = False,
+    ) -> StateClearResult:
+        """Delete one state file, every file of one restore key, or all saved files.
+
+        Pass exactly one target. A restore key matches exact names, so `app`
+        leaves the files of `app-2` in place.
+        """
+        return self.executor.execute(
+            Command(
+                "state_clear",
+                state_clear_params(path, restore_key=restore_key, all=all),
+                decode=state_clear_result_from_data,
+            )
+        )
 
     def clean(self, *, days: int = 30) -> None:
         """Delete saved states older than a number of days."""
@@ -292,18 +349,34 @@ class AsyncState:
             )
         )
 
-    async def list(self) -> Mapping[str, Any]:
-        """List saved storage states."""
-        return await self.executor.execute(Command("state_list", {}))
+    async def list(self) -> tuple[StateFile, ...]:
+        """Return the state files the engine saved for restore keys and sessions."""
+        return await self.executor.execute(Command("state_list", {}, decode=state_files_from_data))
 
-    async def show(self, path: str | Path) -> Mapping[str, Any]:
-        """Show metadata for a saved storage state."""
-        return await self.executor.execute(Command("state_show", {**state_path_params(path)}))
+    async def show(self, path: str | Path) -> StateFileDetails:
+        """Return one state file's metadata, counts, and saved content."""
+        return await self.executor.execute(
+            Command("state_show", state_path_params(path), decode=state_file_details_from_data)
+        )
 
-    async def clear(self, path: str | Path | None = None) -> None:
-        """Clear one saved state or all saved states."""
-        await self.executor.execute(
-            Command("state_clear", {**state_path_params(path)}, decode=none)
+    async def clear(
+        self,
+        path: str | Path | None = None,
+        *,
+        restore_key: str | None = None,
+        all: bool = False,
+    ) -> StateClearResult:
+        """Delete one state file, every file of one restore key, or all saved files.
+
+        Pass exactly one target. A restore key matches exact names, so `app`
+        leaves the files of `app-2` in place.
+        """
+        return await self.executor.execute(
+            Command(
+                "state_clear",
+                state_clear_params(path, restore_key=restore_key, all=all),
+                decode=state_clear_result_from_data,
+            )
         )
 
     async def clean(self, *, days: int = 30) -> None:

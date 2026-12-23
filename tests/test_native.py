@@ -54,6 +54,15 @@ def test_native_extension_reports_exact_upstream_provenance() -> None:
     assert __agent_browser_version__ == UPSTREAM_VERSION
 
 
+def test_native_engine_refuses_an_allowlist_variable_without_a_domain(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AGENT_BROWSER_ALLOWED_DOMAINS", " , ")
+
+    with pytest.raises(ValueError, match="Allowed domains list is empty"):
+        NativeBrowser()
+
+
 def test_native_read_rejects_an_unusable_explicit_ca_bundle(tmp_path: Path) -> None:
     with Browser() as browser, pytest.raises(BrowserError, match="CA certificate"):
         browser.native.data(

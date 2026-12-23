@@ -29,7 +29,7 @@ shot = browser.page.capture.screenshot("artifacts/orders.png")
 ```
 
 Use `browser.page.open(app_url)` for an application URL supplied by the host.
-For an existing browser, use `Browser.attach(CDPTarget(...))` and select the
+For an existing browser, use `Browser.attach(endpoint)` and select the
 intended tab by ID. See [Tabs and state](/guides/tabs-and-state). A registry name
 identifies a controller in this Python process. A fresh process needs its own
 browser construction or explicit attachment.

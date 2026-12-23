@@ -74,8 +74,7 @@ def scroll(
             : document.querySelector({selector_json});
         if (!element) throw new Error('scroll container not found');
         const before = {{x: element.scrollLeft, y: element.scrollTop}};
-        element.scrollLeft += {x!r};
-        element.scrollTop += {y!r};
+        element.scrollBy({{left: {x!r}, top: {y!r}, behavior: 'instant'}});
         return {{before, after: {{x: element.scrollLeft, y: element.scrollTop}}}};
     }})()"""
 

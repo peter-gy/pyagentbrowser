@@ -60,9 +60,9 @@ with Browser.launch() as browser:
     #   'effect': 'live', 'applied': True}]
 ```
 
-A launch setting such as `profile`, `args`, or `capture` closes the running browser and launches another one before the action runs. Refs and frame handles from the closed browser are expired. An unknown setting name fails the command.
+A launch setting such as `profile` or `args` closes the running browser and launches another one before the action runs. Refs and frame handles from the closed browser are expired. An unknown setting name fails the command. `capture` applies to a running Chrome in place. Use [`browser.flows.start()`](/guides/flows) for it.
 
-A session keeps the `allowed-domains`, `action-policy`, and `confirm-actions` it started with. A command that would change one of them fails with `BrowserError.code == "security_settings"`. Set them through `SessionOptions`.
+A session keeps the `allowed-domains`, `action-policy`, and `confirm-actions` it started with. A command that would change one of them fails with `BrowserError.code == "security_settings"`. Set them through `SessionOptions`. The keyed restore settings and the pinned tab also travel as settings (`restore-key`, `restore-save`, `pin-tab`). The engine ignores top-level `restoreKey` and `pinTab` fields.
 
 ## Find the action vocabulary
 
@@ -77,6 +77,8 @@ print(
     f"{commit}/cli/src/native/actions.rs"
 )
 ```
+
+`cli/src/native/command_spec.rs` at the same revision lists every action with the browser protocols that support it.
 
 The [CLI command reference](https://agent-browser.dev/commands) explains the corresponding user workflows, but CLI spellings such as `tab` can map to JSON actions such as `tab_switch`.
 

@@ -14,6 +14,8 @@ and capture. Direct CDP frame handles provide execution-context selection and
 raw protocol access. They have their own lifetime and cannot be passed as
 `agentbrowser.Frame` handles.
 
+`browser.cdp` requires a browser that speaks CDP. On Firefox and WebDriver sessions, its first operation raises `UnsupportedActionError` with `action` set to `cdp_url`. See [Engines and providers](/guides/engines).
+
 Install the WebSocket transport:
 
 ```bash
@@ -53,7 +55,7 @@ title = target.evaluate("document.title")
 print(title)
 ```
 
-The direct target handle can select a tab by its label, URL, or stable target ID. `agentbrowser.CDPTarget`, used by `Browser.attach()`, is a different object that configures a browser debugging endpoint.
+The direct target handle can select a tab by its label, URL, or stable target ID.
 
 ## Select an execution context
 
@@ -76,11 +78,11 @@ Evaluation awaits promises and returns values by value. JavaScript exceptions ra
 ## Send a raw protocol method
 
 ```python
-result = browser.cdp.send("Runtime.evaluate", {"expression": "2 + 2"})
-print(result)
+result = browser.cdp.send("Browser.getVersion")
+print(result["product"])
 ```
 
-`browser.cdp.send()` writes directly to Chrome. Raw CDP methods skip the
+`browser.cdp.send()` writes directly to the browser endpoint, so it takes browser-level methods. Pass `session_id` for a method that acts on a page, such as `Runtime.evaluate`. Raw CDP methods skip the
 session's action-policy and confirmation rules. The contained browser context retains its network filter, but a raw
 method can change browser state that the controller does not track. Prefer the
 typed or native-action path for navigation, target creation, state changes, and

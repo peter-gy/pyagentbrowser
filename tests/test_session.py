@@ -59,7 +59,18 @@ def test_command_builder_forwards_explicit_tab_pinning(pin_tab: bool) -> None:
 
     command = cast(dict[str, Any], session.command("probe"))["echo"]
 
-    assert command["pinTab"] is pin_tab
+    assert command["settings"] == {"pin-tab": pin_tab}
+
+
+def test_command_builder_adds_tab_pinning_to_caller_settings() -> None:
+    native = EchoNative()
+    session = NativeSession(native=native, pin_tab=True)
+
+    command = cast(dict[str, Any], session.command("probe", settings={"default-timeout": 9000}))[
+        "echo"
+    ]
+
+    assert command["settings"] == {"pin-tab": True, "default-timeout": 9000}
 
 
 def test_command_builder_leaves_sticky_tab_pinning_unchanged_by_default() -> None:
@@ -68,7 +79,7 @@ def test_command_builder_leaves_sticky_tab_pinning_unchanged_by_default() -> Non
 
     command = cast(dict[str, Any], session.command("probe"))["echo"]
 
-    assert "pinTab" not in command
+    assert "settings" not in command
 
 
 def test_native_constructor_receives_session_options_once(
@@ -250,7 +261,7 @@ def test_async_session_forwards_explicit_tab_pinning() -> None:
         response = await session.command("probe")
         await session.aclose(timeout=1.0)
 
-        assert cast(dict[str, Any], response)["echo"]["pinTab"] is True
+        assert cast(dict[str, Any], response)["echo"]["settings"] == {"pin-tab": True}
 
     asyncio.run(run())
 

@@ -16,10 +16,12 @@ URL_TARGET_FIELDS: dict[str, tuple[str, ...]] = {
     "a11y": ("url",),
     "addscript": ("url",),
     "addstyle": ("url",),
+    "auth_login": ("url",),
     "auth_save": ("url",),
     "credentials_set": ("url",),
     "diff_url": ("url1", "url2"),
     "navigate": ("url",),
+    "poppy_join": ("url",),
     "pushstate": ("url",),
     "read": ("url",),
     "recording_start": ("url",),
@@ -192,12 +194,6 @@ class DomainAllowlist:
                 "state.load cannot replay saved origins while allowed_domains is set",
             )
         elif action == "launch":
-            restore_key = command.get("restoreKey")
-            if isinstance(restore_key, str) and restore_key.strip():
-                self._deny(
-                    action,
-                    "launch cannot restore saved origins while allowed_domains is set",
-                )
             storage_state = command.get("storageState")
             if isinstance(storage_state, str) and storage_state.strip():
                 self._deny(

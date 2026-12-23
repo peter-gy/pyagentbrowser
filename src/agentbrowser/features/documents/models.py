@@ -35,6 +35,19 @@ class ScrollResult:
 
 
 @dataclass(frozen=True, slots=True)
+class HistoryResult:
+    """Page reached by a history step.
+
+    `refs_valid` is true when refs from an earlier snapshot of this document
+    still work. Chrome keeps them when it restores the document from its
+    Back/Forward Cache or when the step stays in the same document.
+    """
+
+    url: str
+    refs_valid: bool
+
+
+@dataclass(frozen=True, slots=True)
 class ElementGeometry:
     """Element bounds and overflow measurements in CSS pixels."""
 

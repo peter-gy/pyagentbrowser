@@ -9,7 +9,8 @@ artifact boundary.
 | --- | --- |
 | `sdk_dx` | Python API, safety, typing, lifecycle, refs, and async behavior |
 | `native_smoke` | PyO3, generated adapter, dashboard, and native provenance |
-| `integration` | Curated real-Chrome seams across Python, Rust, adapter, and CDP |
+| `integration` | Curated real-browser seams across Python, Rust, adapter, and CDP |
+| `firefox` | The integration seams that run on Firefox over WebDriver BiDi |
 | `packaging` | Wheel, sdist, version, provenance, and release artifacts |
 
 ## Test design
@@ -39,4 +40,5 @@ artifact boundary.
 - Python contracts: `make test-sdk`
 - Native boundary: `make test-native`
 - Packaging contracts: `make test-package`
-- Real browser: `make test-integration`
+- Real Chrome: `make test-integration`
+- Real Firefox: `make test-firefox`

@@ -12,6 +12,7 @@ from agentbrowser.contracts.actions import (
     action_resets_cdp,
     action_sets_launched,
     response_browser_launched,
+    response_relaunched_browser,
 )
 from agentbrowser.contracts.protocol import BrowserResponse
 
@@ -20,6 +21,7 @@ from agentbrowser.contracts.protocol import BrowserResponse
 class CommandState:
     pending_invalidations: set[str] = field(default_factory=set)
     generation: int = 0
+    generations: dict[str, int] = field(default_factory=dict)
     target_id: str | None = None
     launched: bool = False
 
@@ -50,6 +52,16 @@ class CommandState:
         if enabled and next_id is not None:
             self.pending_invalidations.add(next_id)
 
+    def generation_of(self, target_id: str | None) -> int:
+        """Return the ref generation last reported for a tab.
+
+        The engine keeps the refs of a tab that stops being active, so using
+        one tab does not expire the refs of another.
+        """
+        if target_id is None:
+            return self.generation
+        return self.generations.get(target_id, self.generation)
+
     def record_metadata(self, response: BrowserResponse) -> bool:
         generation = response.raw.get("refGeneration")
         if isinstance(generation, int):
@@ -58,6 +70,8 @@ class CommandState:
         if isinstance(target_id, str):
             self.target_id = target_id
             self.launched = True
+            if isinstance(generation, int):
+                self.generations[target_id] = generation
         return bool(response.raw.get("scopeSwitched"))
 
     def record_success(
@@ -77,7 +91,7 @@ class CommandState:
             self.launched = False
         if action_closes_browser(action):
             self.pending_invalidations.clear()
-        if action_resets_cdp(action):
+        if action_resets_cdp(action) or response_relaunched_browser(response):
             return "reset"
         if force_cdp_invalidation or action_invalidates_cdp(action, params):
             return "invalidate"

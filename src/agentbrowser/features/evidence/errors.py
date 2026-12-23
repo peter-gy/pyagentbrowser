@@ -4,10 +4,14 @@ from typing import TYPE_CHECKING, Any
 
 from agentbrowser.contracts.actions import is_stale_ref_error_code
 from agentbrowser.contracts.errors import BrowserError
+from agentbrowser.features.input.errors import form_error
 
 if TYPE_CHECKING:
     from agentbrowser.features.evidence.ref import Ref
     from agentbrowser.features.evidence.ref_async import AsyncRef
+
+
+_NEXT_STEP = "Observe the page again, or call refresh() on this error"
 
 
 class StaleRefError(BrowserError):
@@ -17,14 +21,14 @@ class StaleRefError(BrowserError):
         if error is None:
             super().__init__(
                 "ref",
-                f"stale snapshot generation for {ref.selector}",
+                f"{ref.selector} is from an expired snapshot. {_NEXT_STEP}",
                 {},
                 code="stale_ref",
             )
         else:
             super().__init__(
                 error.action,
-                f"stale snapshot ref {ref.selector}: {error}",
+                f"{ref.selector} is stale. {_NEXT_STEP}. {error}",
                 error.response,
                 code=error.code,
             )
@@ -42,14 +46,14 @@ class AsyncStaleRefError(BrowserError):
         if error is None:
             super().__init__(
                 "ref",
-                f"stale snapshot generation for {ref.selector}",
+                f"{ref.selector} is from an expired snapshot. {_NEXT_STEP}",
                 {},
                 code="stale_ref",
             )
         else:
             super().__init__(
                 error.action,
-                f"stale snapshot ref {ref.selector}: {error}",
+                f"{ref.selector} is stale. {_NEXT_STEP}. {error}",
                 error.response,
                 code=error.code,
             )
@@ -74,3 +78,13 @@ def async_stale_error(ref: AsyncRef, error: BaseException) -> BaseException:
     if isinstance(error, BrowserError) and is_stale_ref_error_code(error.code):
         return AsyncStaleRefError(ref, error)
     return error
+
+
+def ref_error(ref: Ref, error: BaseException) -> BaseException:
+    """Return the typed error for a failed ref command."""
+    return form_error(stale_error(ref, error))
+
+
+def async_ref_error(ref: AsyncRef, error: BaseException) -> BaseException:
+    """Return the typed error for a failed async ref command."""
+    return form_error(async_stale_error(ref, error))

@@ -37,6 +37,7 @@ help:
 		'make test-native       Run PyO3 and generated-adapter boundary tests' \
 		'make test-package      Run wheel, sdist, version, and provenance contracts' \
 		'make test-integration  Run curated real-Chrome seams' \
+		'make test-firefox      Run real-Firefox seams' \
 		'make docs-install      Install the VitePress documentation dependencies' \
 		'make docs-dev          Serve docs at a stable Portless URL' \
 		'make docs-check        Type-check, build, and verify the documentation site' \
@@ -116,7 +117,14 @@ test-integration: native-dev
 	chrome_path="$$($(UV_RUN) python scripts/check_chrome.py)" && \
 	PYAGENTBROWSER_CHROME="$$chrome_path" \
 	PYAGENTBROWSER_FAIL_ON_SKIP=1 \
-	$(UV_RUN) pytest -q -m integration
+	$(UV_RUN) pytest -q -m "integration and not firefox"
+
+.PHONY: test-firefox
+test-firefox: native-dev
+	firefox_path="$$($(UV_RUN) python scripts/check_firefox.py)" && \
+	PYAGENTBROWSER_FIREFOX="$$firefox_path" \
+	PYAGENTBROWSER_FAIL_ON_SKIP=1 \
+	$(UV_RUN) pytest -q -m firefox
 
 .PHONY: docs-install
 docs-install:

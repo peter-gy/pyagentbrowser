@@ -1,20 +1,21 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from agentbrowser.contracts.actions import is_stale_ref_error_code
 from agentbrowser.contracts.errors import BrowserError, ConfirmationRequired
 from agentbrowser.execution.commands import Command
 from agentbrowser.features.evidence.changes import ActionResult
-from agentbrowser.features.evidence.errors import StaleRefError, stale_error
+from agentbrowser.features.evidence.errors import StaleRefError, ref_error, stale_error
 from agentbrowser.features.evidence.fields import _bool_field, _optional_attribute, _string_field
 from agentbrowser.features.evidence.models import SnapshotRef
 from agentbrowser.features.evidence.transitions import transition
 from agentbrowser.features.evidence.waits import Wait
-from agentbrowser.features.input.models import MouseButton
-from agentbrowser.features.input.params import click_params
+from agentbrowser.features.input.models import KeyModifier, MouseButton, SelectBy
+from agentbrowser.features.input.params import click_params, select_params, upload_params
 
 if TYPE_CHECKING:
     from agentbrowser.features.documents.base import _Document
@@ -109,73 +110,129 @@ class Ref:
         self,
         *,
         button: MouseButton = "left",
+        modifiers: Sequence[KeyModifier] = (),
         click_count: int = 1,
         new_tab: bool = False,
         wait: Wait | None = None,
+        observe: bool = False,
     ) -> ActionResult[Ref, Snapshot]:
-        """Click the ref and return transition evidence."""
+        """Click the ref and return transition evidence.
+
+        `modifiers` are held during the click. `new_tab` opens the link URL in
+        a new tab and takes no button, modifiers, or click count. `observe`
+        waits for the requests the click starts and reports them in
+        `ActionResult.observation`. Other mutations accept the same option.
+        """
         return self._act(
             "click",
             click_params(
                 self.selector,
                 button=button,
+                modifiers=modifiers,
                 click_count=click_count,
                 new_tab=new_tab,
             ),
             wait=wait,
+            observe=observe,
         )
 
-    def fill(self, value: str, *, wait: Wait | None = None) -> ActionResult[Ref, Snapshot]:
-        """Fill the ref and return transition evidence."""
+    def dblclick(
+        self,
+        *,
+        button: MouseButton = "left",
+        modifiers: Sequence[KeyModifier] = (),
+        wait: Wait | None = None,
+        observe: bool = False,
+    ) -> ActionResult[Ref, Snapshot]:
+        """Send two full clicks and return transition evidence."""
         return self._act(
-            "fill",
-            {"selector": self.selector, "value": value},
+            "dblclick",
+            click_params(self.selector, button=button, modifiers=modifiers),
             wait=wait,
+            observe=observe,
         )
 
-    def type(self, text: str, *, wait: Wait | None = None) -> ActionResult[Ref, Snapshot]:
+    def fill(
+        self, value: str, *, wait: Wait | None = None, observe: bool = False
+    ) -> ActionResult[Ref, Snapshot]:
+        """Replace the form value and return transition evidence."""
+        return self._act(
+            "fill", {"selector": self.selector, "value": value}, wait=wait, observe=observe
+        )
+
+    def type(
+        self, text: str, *, wait: Wait | None = None, observe: bool = False
+    ) -> ActionResult[Ref, Snapshot]:
         """Type into the ref and return transition evidence."""
         return self._act(
-            "type",
-            {"selector": self.selector, "text": text},
-            wait=wait,
+            "type", {"selector": self.selector, "text": text}, wait=wait, observe=observe
         )
 
-    def hover(self, *, wait: Wait | None = None) -> ActionResult[Ref, Snapshot]:
+    def hover(
+        self, *, wait: Wait | None = None, observe: bool = False
+    ) -> ActionResult[Ref, Snapshot]:
         """Hover the ref and return transition evidence."""
-        return self._act("hover", {"selector": self.selector}, wait=wait)
+        return self._act("hover", {"selector": self.selector}, wait=wait, observe=observe)
 
-    def tap(self, *, wait: Wait | None = None) -> ActionResult[Ref, Snapshot]:
+    def tap(
+        self, *, wait: Wait | None = None, observe: bool = False
+    ) -> ActionResult[Ref, Snapshot]:
         """Tap the ref and return transition evidence."""
-        return self._act("tap", {"selector": self.selector}, wait=wait)
+        return self._act("tap", {"selector": self.selector}, wait=wait, observe=observe)
 
     def focus(self, *, wait: Wait | None = None) -> ActionResult[Ref, Snapshot]:
         """Focus the ref and return transition evidence."""
         return self._act("focus", {"selector": self.selector}, wait=wait)
 
-    def clear(self, *, wait: Wait | None = None) -> ActionResult[Ref, Snapshot]:
+    def clear(
+        self, *, wait: Wait | None = None, observe: bool = False
+    ) -> ActionResult[Ref, Snapshot]:
         """Clear the ref and return transition evidence."""
-        return self._act("clear", {"selector": self.selector}, wait=wait)
+        return self._act("clear", {"selector": self.selector}, wait=wait, observe=observe)
 
-    def select(self, value: str, *, wait: Wait | None = None) -> ActionResult[Ref, Snapshot]:
-        """Select an option and return transition evidence."""
+    def select(
+        self,
+        *values: str,
+        by: SelectBy | None = None,
+        wait: Wait | None = None,
+        observe: bool = False,
+    ) -> ActionResult[Ref, Snapshot]:
+        """Select options and return transition evidence.
+
+        Works on a `<select>` and on an ARIA combobox or listbox. Each value
+        matches an option value or label. `by` restricts matching to one of
+        them.
+        """
         return self._act(
-            "select",
-            {"selector": self.selector, "value": value},
-            wait=wait,
+            "select", select_params(self.selector, values, by=by), wait=wait, observe=observe
         )
 
-    def check(self, *, wait: Wait | None = None) -> ActionResult[Ref, Snapshot]:
+    def check(
+        self, *, wait: Wait | None = None, observe: bool = False
+    ) -> ActionResult[Ref, Snapshot]:
         """Check the ref and return transition evidence."""
-        return self._act("check", {"selector": self.selector}, wait=wait)
+        return self._act("check", {"selector": self.selector}, wait=wait, observe=observe)
 
-    def uncheck(self, *, wait: Wait | None = None) -> ActionResult[Ref, Snapshot]:
+    def uncheck(
+        self, *, wait: Wait | None = None, observe: bool = False
+    ) -> ActionResult[Ref, Snapshot]:
         """Uncheck the ref and return transition evidence."""
-        return self._act("uncheck", {"selector": self.selector}, wait=wait)
+        return self._act("uncheck", {"selector": self.selector}, wait=wait, observe=observe)
 
-    def scroll_into_view(self, *, wait: Wait | None = None) -> ActionResult[Ref, Snapshot]:
+    def upload(
+        self, *files: str | Path, wait: Wait | None = None, observe: bool = False
+    ) -> ActionResult[Ref, Snapshot]:
+        """Set the files of a file input and return transition evidence.
+
+        Relative paths resolve against the Python process working directory.
+        """
+        return self._act("upload", upload_params(self.selector, files), wait=wait, observe=observe)
+
+    def scroll_into_view(
+        self, *, wait: Wait | None = None, observe: bool = False
+    ) -> ActionResult[Ref, Snapshot]:
         """Scroll the ref into view and return transition evidence."""
-        return self._act("scrollintoview", {"selector": self.selector}, wait=wait)
+        return self._act("scrollintoview", {"selector": self.selector}, wait=wait, observe=observe)
 
     def content_frame(self) -> Frame:
         """Return the child frame owned by this inspected iframe element."""
@@ -298,13 +355,16 @@ class Ref:
         params: Mapping[str, Any],
         *,
         wait: Wait | None,
+        observe: bool = False,
     ) -> ActionResult[Ref, Snapshot]:
         self._ensure_current()
+        fields = {**params, "observe": True} if observe else params
         return transition(
             self,
             action,
-            lambda: self._execute(Command(action, {**params})),
+            lambda: self._execute(Command(action, {**fields})),
             wait=wait,
+            observe=observe,
         )
 
     def _execute(self, command: Command[T]) -> T:
@@ -316,12 +376,13 @@ class Ref:
             return executor.execute(command)
         except ConfirmationRequired as error:
             if error.pending is not None:
-                error.pending = error.pending.map_error(lambda failure: stale_error(self, failure))
+                error.pending = error.pending.map_error(lambda failure: ref_error(self, failure))
             raise
         except BrowserError as error:
-            if is_stale_ref_error_code(error.code):
-                raise StaleRefError(self, error) from error
-            raise
+            mapped = ref_error(self, error)
+            if mapped is error:
+                raise
+            raise mapped from error
 
     def _ensure_current(self) -> None:
         current = self.document._executor.generation

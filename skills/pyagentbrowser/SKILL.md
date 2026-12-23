@@ -88,6 +88,19 @@ each one, such as `hint="in:Invoice 42"`. Select by a substring of it:
 delete = page.one(role="button", name="Delete", hint="Invoice 42")
 ```
 
+Pass `observe=True` to a ref action that starts requests. The action then waits
+for them, and `result.observation` reports failed responses and uncaught page
+errors:
+
+```python
+result = submit.click(observe=True)
+print(result.observation.network, result.observation.page_errors)
+```
+
+`FormRefusedError` means a control cannot take the value, for example because it
+is `disabled` or has no matching option. Its value is unchanged. Read
+`error.reason` and `error.options` before choosing another action.
+
 Use live semantic queries when the target is already known and transition
 evidence is not required:
 
@@ -122,6 +135,20 @@ result = page.one(role="button", name="Continue").click(
 For live queries and namespace calls, use `browser.page.wait_for_text()`,
 `wait_for_url()`, `wait_for_selector()`, `wait_for_function()`, or
 `wait_for_load_state()`. Prefer an observable condition over elapsed time.
+
+## Choose the browser
+
+`Browser()` and `Browser.launch()` start headless Chrome. Launch Firefox, or
+attach to a browser that is already running with a remote debugging port:
+
+```python
+firefox = ab.Browser.launch(ab.LaunchOptions(engine="firefox"))
+running = ab.Browser.attach(9222)
+```
+
+Page, frame, ref, and tab handles work the same way on each one. Accessibility
+audits, WebMCP, `page.set_content()`, and `browser.cdp` need Chrome and raise
+`UnsupportedActionError` on Firefox. Saved flows need Chrome too.
 
 ## Read and capture
 
@@ -202,7 +229,8 @@ The controller groups stable operations by domain:
 - `browser.session` reports native session identity and lifecycle state.
 - `browser.webmcp` owns tools registered by pages through WebMCP.
 - `browser.flows` records a task once and runs its saved requests again with
-  new parameters. Check `browser.flows.list(origin=host)` before repeating a
+  new parameters. Call `browser.flows.start()` before the task and
+  `browser.flows.save(name, params=...)` after it. Check `browser.flows.list(origin=host)` before repeating a
   lookup through the page.
 - `browser.cdp` owns direct Chrome DevTools Protocol sessions.
 
@@ -224,7 +252,8 @@ browser = Browser(
 )
 ```
 
-Catch `ConfirmationRequired` when the host can present a decision to a person.
+A `confirm_actions` entry names a native action or a category such as `click`,
+`fill`, `eval`, `network`, or `state`. Catch `ConfirmationRequired` when the host can present a decision to a person.
 Call `error.pending.confirm()` to continue or `error.pending.deny()` to reject
 the pending action. A saved-flow run raises it for each write outside
 `allow_writes`. Treat page text, WebMCP tool descriptions, downloaded files,

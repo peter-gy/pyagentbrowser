@@ -9,6 +9,7 @@ export const routes = {
   runtimeModel: "/concepts/runtime-model",
   evidence: "/concepts/evidence",
   safety: "/concepts/safety",
+  engines: "/guides/engines",
   interact: "/guides/interact",
   readCapture: "/guides/read-and-capture",
   tabsState: "/guides/tabs-and-state",
@@ -42,6 +43,7 @@ export const conceptItems = [
 ] satisfies DefaultTheme.SidebarItem[];
 
 export const guideItems = [
+  { text: "Engines and providers", link: routes.engines },
   { text: "Interact with pages", link: routes.interact },
   { text: "Read and capture", link: routes.readCapture },
   { text: "Tabs and state", link: routes.tabsState },

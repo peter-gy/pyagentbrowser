@@ -12,6 +12,7 @@ from agentbrowser import (
     AsyncBrowser,
     DocumentScope,
     NativeParseError,
+    ScreenshotFormat,
     ScreenshotObservation,
 )
 from agentbrowser.transport.async_ import AsyncNativeSession
@@ -40,6 +41,34 @@ def test_screenshot_creates_artifact_directory_and_exposes_image_content(tmp_pat
     assert screenshot.scope == DocumentScope("A" * 16, url="https://example.com")
     assert screenshot.content().data == b"png-bytes"
     assert screenshot.content().media_type == "image/png"
+
+
+@pytest.mark.parametrize(
+    ("name", "format", "expected"),
+    [("shot.jpg", None, "jpeg"), ("shot.png", None, "png"), ("shot", "jpeg", "jpeg")],
+)
+def test_screenshot_format_follows_the_path_suffix(
+    tmp_path: Path, name: str, format: ScreenshotFormat | None, expected: str
+) -> None:
+    native = ScriptedNative({"screenshot": lambda command: {"path": command["path"]}})
+    capture = _browser(native).page.capture
+
+    screenshot = capture.screenshot(tmp_path / name, format=format, wait_ms=0)
+
+    assert screenshot.format == expected
+    assert native.commands[0]["format"] == expected
+
+
+@pytest.mark.parametrize(("name", "format"), [("shot.png", "jpeg"), ("shot.webp", None)])
+def test_screenshot_rejects_a_format_the_path_cannot_hold(
+    tmp_path: Path, name: str, format: ScreenshotFormat | None
+) -> None:
+    native = ScriptedNative({})
+
+    with pytest.raises(ValueError):
+        _browser(native).page.capture.screenshot(tmp_path / name, format=format)
+
+    assert native.commands == []
 
 
 def test_screenshot_rejects_a_missing_native_path() -> None:

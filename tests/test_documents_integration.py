@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, cast
 
@@ -13,9 +13,13 @@ from agentbrowser import (
     BrowserError,
     ConfirmationRequired,
     EngineWarning,
+    FormRefusedError,
+    HistoryResult,
+    SelectOption,
     SessionOptions,
     SnapshotDiff,
     SnapshotSpec,
+    StaleRefError,
     Wait,
 )
 from tests.support.browser import (
@@ -368,3 +372,212 @@ def test_bound_page_gates_only_an_actual_target_switch(chrome_path: Path) -> Non
 
         assert required.value.data["action"] == "tab_switch"
         assert required.value.pending.confirm() == "First"
+
+
+def test_pointer_input_reaches_refs_selectors_and_semantic_queries(chrome_path: Path) -> None:
+    with _browser(chrome_path) as browser:
+        browser.page.set_content(
+            "<button>Target</button><script>"
+            "window.seen = [];"
+            "for (const type of ['click', 'dblclick', 'contextmenu'])"
+            "  document.querySelector('button').addEventListener(type, event => {"
+            "    event.preventDefault();"
+            "    window.seen.push([type, event.shiftKey, event.altKey]);"
+            "  });"
+            "</script>"
+        )
+
+        def act(run: Callable[[], object]) -> object:
+            browser.page.evaluate("window.seen = []")
+            run()
+            return browser.page.evaluate("window.seen")
+
+        ref = browser.page.observe().one(role="button")
+        css = browser.page.find.css("button")
+        role = browser.page.find.role("button", name="Target")
+        double = [["click", True, False], ["click", True, False], ["dblclick", True, False]]
+
+        assert act(lambda: ref.click(button="right")) == [["contextmenu", False, False]]
+        assert act(lambda: css.click(modifiers=("Alt",))) == [["click", False, True]]
+        assert act(lambda: role.click(button="right")) == [["contextmenu", False, False]]
+        for target in (ref, css, role):
+            assert act(lambda target=target: target.dblclick(modifiers=("Shift",))) == double
+
+
+def test_held_keys_apply_to_later_mouse_and_keyboard_input(chrome_path: Path) -> None:
+    with _browser(chrome_path) as browser:
+        browser.page.set_content(
+            "<button style='position:fixed;left:0;top:0;width:80px;height:40px'>Target</button>"
+            "<input style='margin-top:80px'><script>"
+            "document.querySelector('button').onclick = event => window.shift = event.shiftKey;"
+            "document.querySelector('input').onkeydown = event => window.code = event.code;"
+            "</script>"
+        )
+        browser.page.find.css("input").click()
+
+        browser.keyboard.down("Shift")
+        browser.keyboard.press("a")
+        browser.mouse.move(20, 20)
+        browser.mouse.down()
+        browser.mouse.up()
+        browser.keyboard.up("Shift")
+
+        assert browser.page.evaluate("window.code") == "KeyA"
+        assert browser.page.evaluate("document.querySelector('input').value") == "A"
+        assert browser.page.evaluate("window.shift") is True
+        browser.mouse.down()
+        browser.mouse.up()
+        assert browser.page.evaluate("window.shift") is False
+
+
+def test_select_matches_native_and_aria_controls_and_reports_refusals(chrome_path: Path) -> None:
+    with _browser(chrome_path) as browser:
+        browser.page.set_content(
+            "<select aria-label='Plan'><option value='f'>Free<option value='p'>Pro</select>"
+            "<div role='combobox' aria-label='Size' tabindex='0' aria-expanded='false'"
+            " aria-controls='sizes' onclick=\"document.getElementById('sizes').hidden = false\">"
+            "</div><div id='sizes' role='listbox' hidden>"
+            "<div role='option' onclick=\"document.body.dataset.size = 'S'\">Small</div></div>"
+            "<input aria-label='Locked' readonly value='kept'>"
+        )
+        snapshot = browser.page.observe()
+        plan = snapshot.one(role="combobox", name="Plan")
+
+        plan.select("Pro", by="label")
+        assert plan.input_value() == "p"
+        snapshot.one(role="combobox", name="Size").select("Small")
+        assert browser.page.evaluate("document.body.dataset.size") == "S"
+
+        with pytest.raises(FormRefusedError) as missing:
+            plan.select("Gold")
+        assert missing.value.reason == "option_not_found"
+        assert missing.value.options == (SelectOption("f", "Free"), SelectOption("p", "Pro"))
+        assert plan.input_value() == "p"
+
+        with pytest.raises(FormRefusedError) as locked:
+            browser.page.find.label("Locked").fill("changed")
+        assert locked.value.reason == "read_only"
+
+
+def test_observed_action_waits_for_the_request_it_starts(
+    chrome_path: Path, local_site: LocalSite
+) -> None:
+    (local_site.root / "index.html").write_text(
+        "<button>Save</button><output></output><script>"
+        "document.querySelector('button').onclick = async () => {"
+        "  const response = await fetch('/missing.json?token=secret');"
+        "  document.querySelector('output').textContent = 'Status ' + response.status;"
+        "  setTimeout(() => { throw new Error('render failed') });"
+        "}</script>"
+    )
+    with _browser(chrome_path) as browser:
+        browser.page.open(f"{local_site.base_url}/index.html")
+        before = browser.page.observe(SnapshotSpec(interactive=False))
+        save = before.one(role="button", name="Save")
+
+        result = save.click(observe=True)
+
+        assert result.observation is not None
+        network = result.observation.network
+        assert network is not None and network.settled
+        assert [(item.method, item.url, item.status) for item in network.failed] == [
+            ("GET", "/missing.json", 404)
+        ]
+        assert any("render failed" in error for error in result.observation.page_errors)
+        assert "Status 404" in result.after.text
+        assert result.after.generation == before.generation
+        assert save.text() == "Save"
+
+
+def test_history_restores_refs_from_the_back_forward_cache(
+    chrome_path: Path, local_site: LocalSite
+) -> None:
+    (local_site.root / "list.html").write_text(
+        "<title>List</title><button onclick=\"document.title = 'Clicked'\">Open</button>"
+    )
+    (local_site.root / "item.html").write_text("<title>Item</title><button>Buy</button>")
+    with _browser(chrome_path) as browser:
+        page = browser.page
+        page.open(f"{local_site.base_url}/list.html")
+        button = page.observe().one(role="button", name="Open")
+        page.open(f"{local_site.base_url}/item.html")
+        with pytest.raises(StaleRefError):
+            button.click()
+
+        returned = page.back()
+
+        assert returned == HistoryResult(f"{local_site.base_url}/list.html", refs_valid=True)
+        button.click()
+        assert page.title() == "Clicked"
+
+
+def test_snapshot_scopes_to_the_open_modal_and_to_every_selector_match(
+    chrome_path: Path,
+) -> None:
+    with _browser(chrome_path) as browser:
+        browser.page.set_content(
+            "<ul><li class='row'><button>First</button></li>"
+            "<li class='row'><button>Second</button></li></ul><button>Outside</button>"
+        )
+        rows = browser.page.observe(SnapshotSpec(selector=".row"))
+        assert [ref.name for ref in rows.all(role="button")] == ["First", "Second"]
+
+        browser.page.evaluate(
+            "document.body.insertAdjacentHTML('beforeend',"
+            " `<div role='dialog' aria-modal='true' aria-label='Confirm'"
+            " style='position:fixed;inset:0;background:white'><button>Accept</button></div>`)"
+        )
+
+        assert [ref.name for ref in browser.page.observe().all(role="button")] == ["Accept"]
+
+
+def test_upload_reads_relative_paths_from_the_python_directory(
+    chrome_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "report.csv").write_text("name\nAda\n")
+    monkeypatch.chdir(tmp_path)
+    with _browser(chrome_path) as browser:
+        browser.page.set_content("<input type='file' aria-label='Report'><input id='text'>")
+
+        browser.page.upload("input[type=file]", "report.csv")
+
+        names = "[...document.querySelector('input').files].map(file => file.name)"
+        assert browser.page.evaluate(names) == ["report.csv"]
+        for selector, file, code in (
+            ("input[type=file]", "missing.csv", "file_not_found"),
+            ("#text", "report.csv", "not_file_input"),
+        ):
+            with pytest.raises(BrowserError) as refused:
+                browser.page.upload(selector, file)
+            assert refused.value.code == code
+
+
+def test_measured_scroll_jumps_on_a_smooth_scrolling_page(chrome_path: Path) -> None:
+    with _browser(chrome_path) as browser:
+        browser.page.set_content(
+            "<style>html { scroll-behavior: smooth }</style><div style='height:4000px'></div>"
+        )
+
+        movement = browser.page.scroll.by(y=600)
+
+        assert (movement.before.y, movement.after.y) == (0, 600)
+
+
+def test_background_tab_modes_are_listed_and_released(
+    chrome_path: Path, local_site: LocalSite
+) -> None:
+    (local_site.root / "index.html").write_text("<title>Feed</title>")
+    with _browser(chrome_path) as browser:
+        browser.page.open(f"{local_site.base_url}/index.html")
+        feed = browser.page
+        browser.tabs.new(f"{local_site.base_url}/index.html", label="second")
+
+        browser.tabs.keep("frozen", id=feed.target_id)
+        assert {tab.label: tab.keep for tab in browser.tabs.list()} == {
+            None: "frozen",
+            "second": "throttled",
+        }
+
+        assert feed.title() == "Feed"
+        with pytest.raises(BrowserError, match="active tab"):
+            browser.tabs.keep("frozen")

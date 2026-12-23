@@ -1,6 +1,5 @@
 mod features;
 mod patch;
-mod protocol;
 mod registry;
 mod report;
 mod source;
@@ -38,7 +37,7 @@ impl std::fmt::Debug for BuildError {
 
 impl std::error::Error for BuildError {}
 
-/// Write adapted Rust modules and protocol types into `output_dir`.
+/// Write adapted Rust modules into `output_dir`.
 ///
 /// `source_root` contains the upstream `cli` directory. The report names build
 /// inputs and applied patches. A failed source contract returns the partial
@@ -48,7 +47,6 @@ pub fn generate(source_root: &Path, output_dir: &Path) -> Result<Report, BuildEr
     let result = std::panic::catch_unwind(|| {
         std::fs::create_dir_all(output_dir).expect("create adapter output directory");
         registry::write_upstream_modules(source_root, output_dir);
-        protocol::generate(&source_root.join("cli/cdp-protocol"), output_dir);
     });
     let report = report::finish();
     match result {

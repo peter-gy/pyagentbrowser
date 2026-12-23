@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
@@ -11,10 +12,11 @@ from support.sdk import _command_without_id
 from agentbrowser import (
     AsyncBrowser,
     Browser,
-    CDPTarget,
     DashboardOptions,
+    EngineUnavailableError,
     LaunchOptions,
     SessionOptions,
+    UnsupportedActionError,
 )
 from agentbrowser.transport.async_ import AsyncNativeSession
 from agentbrowser.transport.sync import NativeSession
@@ -53,157 +55,192 @@ def test_public_options_use_named_types_and_python_units(
         cast(Any, Browser.launch)({"headless": True})
 
 
-def test_launch_options_serialize_browser_process_controls(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    sync_native = ScriptedNative(default={})
-    sync_from_configuration = Browser._from_configuration
+@pytest.fixture
+def launched(monkeypatch: pytest.MonkeyPatch) -> Callable[..., dict[str, Any]]:
+    """Return the `launch` command that sync and async callers both send."""
 
-    def sync_browser(
-        cls: type[Browser],
-        configuration: Any,
-        *,
-        session: SessionOptions | None = None,
-        native_session: NativeSession | None = None,
-    ) -> Browser:
-        del cls, native_session
-        return sync_from_configuration(
-            configuration,
-            session=session,
-            native_session=NativeSession(native=sync_native),
+    def installed() -> None:
+        pytest.fail("the scripted launch must not install Chrome")
+
+    monkeypatch.setattr("agentbrowser.execution.startup.ensure_installed", installed)
+
+    def run(options: LaunchOptions | None = None, **attach: Any) -> dict[str, Any]:
+        native = ScriptedNative(default={})
+        async_native = ScriptedNative(default={})
+        monkeypatch.setattr(
+            "agentbrowser.execution.controller.NativeSession",
+            lambda **_options: NativeSession(native=native),
+        )
+        monkeypatch.setattr(
+            "agentbrowser.execution.controller_async.AsyncNativeSession",
+            lambda **_options: AsyncNativeSession(native=async_native),
         )
 
-    monkeypatch.setattr(Browser, "_from_configuration", classmethod(sync_browser))
+        async def run_async() -> None:
+            browser = (
+                await AsyncBrowser.attach(**attach, launch=options)
+                if attach
+                else await AsyncBrowser.launch(options)
+            )
+            await browser.close()
 
-    with Browser.launch():
-        pass
-    with Browser.launch(LaunchOptions(webgpu=True, webmcp=False, no_xvfb=True)):
-        pass
-    with Browser.attach(
-        CDPTarget(port=9222),
-        launch=LaunchOptions(webgpu=False, webmcp=True, no_xvfb=False),
+        browser = Browser.attach(**attach, launch=options) if attach else Browser.launch(options)
+        browser.close()
+        asyncio.run(run_async())
+
+        command = _command_without_id(native.commands[0])
+        assert command["action"] == "launch"
+        assert _command_without_id(async_native.commands[0]) == command
+        return command
+
+    return run
+
+
+LOCAL = Path("/opt/browser")
+
+
+def test_unset_launch_options_inherit_engine_defaults(
+    launched: Callable[..., dict[str, Any]],
+) -> None:
+    command = launched(LaunchOptions(executable_path=LOCAL))
+
+    assert command == {
+        "action": "launch",
+        "headless": True,
+        "executablePath": str(LOCAL),
+        "args": [],
+        "extensions": [],
+        "allowFileAccess": False,
+        "ignoreHTTPSErrors": False,
+    }
+
+
+def test_launch_serializes_browser_process_controls(
+    launched: Callable[..., dict[str, Any]],
+) -> None:
+    command = launched(
+        LaunchOptions(
+            executable_path=LOCAL,
+            webgpu=True,
+            webmcp=False,
+            no_xvfb=True,
+            smooth_scrolling=True,
+        )
+    )
+
+    assert command["webgpu"] is True
+    assert command["webmcp"] is False
+    assert command["noXvfb"] is True
+    assert command["smoothScrolling"] is True
+
+
+def test_private_ca_reaches_the_browser_and_the_engine_connections(
+    launched: Callable[..., dict[str, Any]],
+) -> None:
+    command = launched(LaunchOptions(provider="kernel", ca_cert=Path("ca.pem"), use_system_ca=True))
+
+    assert command["caCert"] == "ca.pem"
+    assert command["tls"] == {"useSystemCa": True, "caCert": "ca.pem"}
+
+
+@pytest.mark.parametrize("engine", ["firefox", "lightpanda", "obscura"])
+def test_other_engines_launch_without_installing_chrome(
+    launched: Callable[..., dict[str, Any]], engine: Any
+) -> None:
+    assert launched(LaunchOptions(engine=engine))["engine"] == engine
+
+
+def test_webdriver_provider_receives_device_and_capabilities(
+    launched: Callable[..., dict[str, Any]],
+) -> None:
+    command = launched(
+        LaunchOptions(
+            provider="ios",
+            device="iPhone 16 Pro",
+            capabilities={"appium:noReset": True},
+        )
+    )
+
+    assert command["provider"] == "ios"
+    assert command["deviceName"] == "iPhone 16 Pro"
+    assert command["capabilities"] == {"appium:noReset": True}
+
+
+@pytest.mark.parametrize(
+    "endpoint,field",
+    [
+        (9222, "cdpPort"),
+        ("ws://127.0.0.1:9222/session", "cdpUrl"),
+        ("https://grid.example.com", "cdpUrl"),
+    ],
+)
+def test_attach_sends_one_endpoint_without_naming_its_protocol(
+    launched: Callable[..., dict[str, Any]], endpoint: str | int, field: str
+) -> None:
+    command = launched(endpoint=endpoint)
+
+    assert command[field] == endpoint
+    assert {"cdpPort", "cdpUrl", "provider", "engine"} & command.keys() == {field}
+
+
+def test_attach_sends_connection_headers_and_capabilities(
+    launched: Callable[..., dict[str, Any]],
+) -> None:
+    command = launched(
+        endpoint="https://grid.example.com",
+        headers={"Authorization": "Bearer token"},
+        capabilities={"browserName": "firefox"},
+        options=LaunchOptions(user_agent="agent", webgpu=False),
+    )
+
+    assert command["cdpHeaders"] == {"Authorization": "Bearer token"}
+    assert command["capabilities"] == {"browserName": "firefox"}
+    assert command["userAgent"] == "agent"
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "engine_not_installed",
+        "engine_unsupported_version",
+        "driver_not_installed",
+        "driver_failed_to_start",
+        "remote_automation_disabled",
+        "unknown_engine",
+        "unknown_provider",
+    ],
+)
+def test_unavailable_engine_raises_its_typed_error(code: str) -> None:
+    native = ScriptedNative({"launch": {"success": False, "error": f"{code}: no", "code": code}})
+    browser = Browser(_native_session=NativeSession(native=native))
+
+    with pytest.raises(EngineUnavailableError) as caught:
+        browser.page.open("https://example.com")
+
+    assert caught.value.code == code
+    assert caught.value.action == "launch"
+
+
+def test_direct_cdp_names_the_unsupported_action_on_another_protocol() -> None:
+    refusal = {
+        "success": False,
+        "error": "action_unsupported: `cdp_url` requires Chrome (CDP)",
+        "code": "action_unsupported",
+    }
+
+    def native() -> ScriptedNative:
+        return ScriptedNative({"cdp_url": refusal}, default={})
+
+    with (
+        Browser(_native_session=NativeSession(native=native())) as browser,
+        pytest.raises(UnsupportedActionError) as caught,
     ):
-        pass
-
-    sync_default = _command_without_id(sync_native.commands[0])
-    assert "webgpu" not in sync_default
-    assert "webmcp" not in sync_default
-    assert "noXvfb" not in sync_default
-    sync_launch = _command_without_id(sync_native.commands[2])
-    assert sync_launch["action"] == "launch"
-    assert sync_launch["webgpu"] is True
-    assert sync_launch["webmcp"] is False
-    assert sync_launch["noXvfb"] is True
-    sync_attach = _command_without_id(sync_native.commands[4])
-    assert sync_attach["cdpPort"] == 9222
-    assert sync_attach["webgpu"] is False
-    assert sync_attach["webmcp"] is True
-    assert sync_attach["noXvfb"] is False
+        browser.cdp.evaluate("document.title")
+    assert caught.value.action == "cdp_url"
 
     async def run() -> None:
-        async_native = ScriptedNative(default={})
-        async_from_configuration = AsyncBrowser._from_configuration
-
-        def async_browser(
-            cls: type[AsyncBrowser],
-            configuration: Any,
-            *,
-            session: SessionOptions | None = None,
-            native_session: AsyncNativeSession | None = None,
-        ) -> AsyncBrowser:
-            del cls, native_session
-            return async_from_configuration(
-                configuration,
-                session=session,
-                native_session=AsyncNativeSession(native=async_native),
-            )
-
-        monkeypatch.setattr(AsyncBrowser, "_from_configuration", classmethod(async_browser))
-
-        async with await AsyncBrowser.launch():
-            pass
-        async with await AsyncBrowser.launch(
-            LaunchOptions(webgpu=True, webmcp=False, no_xvfb=True)
-        ):
-            pass
-        async with await AsyncBrowser.attach(
-            CDPTarget(port=9222),
-            launch=LaunchOptions(webgpu=False, webmcp=True, no_xvfb=False),
-        ):
-            pass
-
-        async_default = _command_without_id(async_native.commands[0])
-        assert "webgpu" not in async_default
-        assert "webmcp" not in async_default
-        assert "noXvfb" not in async_default
-        async_launch = _command_without_id(async_native.commands[2])
-        assert async_launch["action"] == "launch"
-        assert async_launch["webgpu"] is True
-        assert async_launch["webmcp"] is False
-        assert async_launch["noXvfb"] is True
-        async_attach = _command_without_id(async_native.commands[4])
-        assert async_attach["cdpPort"] == 9222
-        assert async_attach["webgpu"] is False
-        assert async_attach["webmcp"] is True
-        assert async_attach["noXvfb"] is False
-
-    asyncio.run(run())
-
-
-def test_launch_options_serialize_private_ca_certificate(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    sync_native = ScriptedNative(default={})
-    sync_from_configuration = Browser._from_configuration
-
-    def sync_browser(
-        cls: type[Browser],
-        configuration: Any,
-        *,
-        session: SessionOptions | None = None,
-        native_session: NativeSession | None = None,
-    ) -> Browser:
-        del cls, native_session
-        return sync_from_configuration(
-            configuration,
-            session=session,
-            native_session=NativeSession(native=sync_native),
-        )
-
-    monkeypatch.setattr(Browser, "_from_configuration", classmethod(sync_browser))
-
-    with Browser.launch(LaunchOptions(ca_cert=Path("proxy-ca.pem"))):
-        pass
-
-    sync_launch = _command_without_id(sync_native.commands[0])
-    assert sync_launch["action"] == "launch"
-    assert sync_launch["caCert"] == "proxy-ca.pem"
-
-    async def run() -> None:
-        async_native = ScriptedNative(default={})
-        async_from_configuration = AsyncBrowser._from_configuration
-
-        def async_browser(
-            cls: type[AsyncBrowser],
-            configuration: Any,
-            *,
-            session: SessionOptions | None = None,
-            native_session: AsyncNativeSession | None = None,
-        ) -> AsyncBrowser:
-            del cls, native_session
-            return async_from_configuration(
-                configuration,
-                session=session,
-                native_session=AsyncNativeSession(native=async_native),
-            )
-
-        monkeypatch.setattr(AsyncBrowser, "_from_configuration", classmethod(async_browser))
-
-        async with await AsyncBrowser.launch(LaunchOptions(ca_cert="proxy-ca.pem")):
-            pass
-
-        async_launch = _command_without_id(async_native.commands[0])
-        assert async_launch["action"] == "launch"
-        assert async_launch["caCert"] == "proxy-ca.pem"
+        async with AsyncBrowser(_native_session=AsyncNativeSession(native=native())) as browser:
+            with pytest.raises(UnsupportedActionError):
+                await browser.cdp.evaluate("document.title")
 
     asyncio.run(run())

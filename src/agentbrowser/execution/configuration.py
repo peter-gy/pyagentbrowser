@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from typing import Protocol, TypeVar
 
@@ -13,6 +14,15 @@ class ConfigurableSession(Protocol):
 S = TypeVar("S", bound=ConfigurableSession)
 
 
+def _check_environment_allowlist() -> None:
+    domains = os.environ.get("AGENT_BROWSER_ALLOWED_DOMAINS")
+    if domains is not None and not domains.replace(",", " ").strip():
+        raise ValueError(
+            "AGENT_BROWSER_ALLOWED_DOMAINS lists no domain. Name at least one, or unset the "
+            "variable to run without containment"
+        )
+
+
 def configure_session(
     launch_configuration: LaunchConfiguration,
     session: SessionOptions | None,
@@ -21,6 +31,8 @@ def configure_session(
 ) -> S:
     session_config = normalize_session(session)
     if native_session is None:
+        if session_config.allowed_domains is None:
+            _check_environment_allowlist()
         return factory(
             session=session_config.session_id,
             restore=session_config.restore,

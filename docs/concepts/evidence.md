@@ -20,11 +20,17 @@ with Browser.launch() as browser:
     print(snapshot.refs)
 ```
 
-`SnapshotSpec` controls an optional selector, interactive-node filtering, compact output, maximum depth, and URL inclusion. Refreshes and ref actions reuse the same specification. Frame snapshots cover the selected frame document and require `selector=None`.
+`SnapshotSpec` controls an optional selector, interactive-node filtering, compact output, maximum depth, and URL inclusion. A selector covers every matching element. Refreshes and ref actions reuse the same specification. Frame snapshots cover the selected frame document and require `selector=None`.
+
+While a modal dialog is open, a snapshot without a selector covers the topmost dialog. The page behind it returns to the snapshot after the dialog closes. Pass a selector to inspect content behind the dialog.
 
 Repeated snapshots preserve a ref ID while the same DOM element remains in the
 same document. Replacing the element, navigating its page or frame, or closing
 its browser scope makes the retained `Ref` stale.
+
+Chrome keeps the refs of a tab while another tab is active, so handles of
+several tabs can each hold refs. On Firefox, using another tab expires them.
+Observe the page again after returning to it.
 
 Focused snippets that start from `snapshot` or `link` are partial. Run them inside an active `Browser` context such as the preceding example.
 
@@ -75,7 +81,31 @@ The operation runs in this order:
 3. **Observe.** Capture the next snapshot with the source specification.
 4. **Diff.** Compare each snapshot origin and accessibility text, then return `ActionResult`.
 
-If the mutation succeeds and a later stage fails, `ActionTransitionError` reports `stage`, `before`, optional `after`, and `cause`. Treat the page mutation as completed when handling this error.
+If the mutation succeeds and a later stage fails, `ActionTransitionError` reports `stage`, `before`, optional `after`, `cause`, and `observation`. Treat the page mutation as completed when handling this error.
+
+### Report what an action started
+
+Every ref mutation except `focus()` accepts `observe=True`. The engine then waits for the fetch, XHR, script, and document requests the action started and reports them in `ActionResult.observation`:
+
+```python
+from agentbrowser import Browser
+
+with Browser.launch() as browser:
+    browser.page.open("https://example.com")
+    browser.page.evaluate("""
+        document.body.innerHTML = "<button>Save</button>";
+        document.querySelector("button").onclick = () => fetch("/missing.json");
+    """)
+    save = browser.page.observe().one(role="button", name="Save")
+
+    result = save.click(observe=True)
+    print(result.observation.network.settled)
+    print(result.observation.network.failed)
+```
+
+The wait ends after 100 milliseconds without new activity, or after 1.5 seconds. `network.settled` is false when requests were still open or the report is incomplete, and `network.pending` lists the first five open ones. `network.failed` lists the first five HTTP responses of 400 or above and transport failures. `page_errors` holds up to three uncaught exceptions. Request URLs leave out the scheme and the query string, and a request to the page's own origin is a path such as `/missing.json`. Use [`browser.network.requests()`](/guides/network-and-diagnostics) for complete URLs.
+
+The observation runs before `wait`, and the after snapshot follows both. `ActionResult.observation` is `None` without `observe=True`, and after the action itself paused for confirmation. `Observation.network` is `None` when the [action policy](/concepts/safety) denies request data or the browser is not driven over the Chrome DevTools Protocol. `Observation.skipped` names the reason when an open dialog or the policy prevented the engine's own snapshot.
 
 ## Refresh an expired ref
 
@@ -91,6 +121,18 @@ except StaleRefError as error:
 ```
 
 `refresh()` captures a new snapshot and resolves the accessible role and name again. When several refs share that role and name, it selects the one that carries the stale ref's hint. Pass new criteria when the page changed the element's accessible identity.
+
+### Return to an earlier page
+
+`page.back()` and `page.forward()` return a `HistoryResult`. Its `refs_valid` field is true when Chrome restored the document from its [Back/Forward Cache](https://developer.mozilla.org/en-US/docs/Glossary/bfcache) or the step stayed in the same document. Refs from the earlier snapshot of that document then work again:
+
+```python
+listing = browser.page.observe()
+browser.page.open("https://example.com/item")
+
+if not browser.page.back().refs_valid:
+    listing = listing.refresh()
+```
 
 ## Use a live query for direct control
 

@@ -51,18 +51,6 @@ pub(crate) fn authorize_settings(
     Ok(())
 }
 
-/// The native action a semantic locator command performs on its match. The
-/// engine gates `getbyrole` and its siblings by this name as well as their
-/// own, so one `click`, `fill`, `check`, `hover`, or `gettext` rule covers the
-/// action however the command names its target.
-pub(crate) fn locator_policy_action(cmd: &Value) -> &str {
-    match cmd.get("subaction").and_then(|v| v.as_str()) {
-        None => "click",
-        Some("text") => "gettext",
-        Some(subaction) => subaction,
-    }
-}
-
 fn confirmation_id_from_command(cmd: &Value) -> Result<&str, String> {
     cmd.get("confirmation_id")
         .or_else(|| cmd.get("confirmationId"))
@@ -88,6 +76,8 @@ fn validate_pending_confirmation_id(
 struct Parked {
     action: String,
     cmd: Value,
+    /// Where a tab switch goes, when that tab is open.
+    switch_url: Option<String>,
 }
 
 impl Parked {
@@ -133,6 +123,9 @@ impl Parked {
             return Ok(());
         }
 
+        if let Some(url) = &self.switch_url {
+            return self.check_url(filter, url);
+        }
         if let Some(url) = self.cmd.get("url").and_then(|v| v.as_str()) {
             return self.check_url(filter, url);
         }
@@ -175,6 +168,10 @@ pub(crate) async fn authorize_confirm(cmd: &Value, state: &mut DaemonState) -> R
         Parked {
             action: pending.action.clone(),
             cmd: pending.cmd.clone(),
+            switch_url: match pending.action.as_str() {
+                "tab_switch" => crate::scope::switch_url(&pending.cmd, state).await,
+                _ => None,
+            },
         }
     };
     if let Some(ref mut policy) = state.policy {

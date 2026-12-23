@@ -58,7 +58,7 @@ The example uses five public objects:
 
 - Use [Interact with pages](/guides/interact) for live queries, ref actions, waits, input, scripts, frame handles, scrolling, geometry, and emulation.
 - Use [Async applications](/guides/async) for awaitable browser operations and ordered shutdown.
-- Use [Browser controllers](/reference/browser#construction) to attach to an existing Chrome DevTools Protocol endpoint or select a browser executable.
+- Use [Engines and providers](/guides/engines) to launch Firefox, attach to a running browser, or select a hosted browser.
 - Use [Environment and platforms](/reference/environment) for browser discovery, environment variables, wheel targets, and timeout units.
 
 ## Optional packages

@@ -34,7 +34,7 @@ def test_session_binding_stays_in_its_namespace_and_close_releases_the_pin(
             session=SessionOptions(session_id="research", namespace="Worker A"),
         ) as browser:
             browser.page.open(f"{url}?token=fixture#section")
-            browser.native.data("url", pinTab=True)
+            browser.native.data("url", settings={"pin-tab": True})
             binding = json.loads(binding_path.read_text())
 
             assert binding["targetId"] == browser.page.target_id

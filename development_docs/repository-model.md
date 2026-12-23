@@ -41,7 +41,7 @@ excludes the upstream Cargo workspace, so Cargo resolves one downstream
 | ---------------------------------------------------- | ------------------------------- | ------------------------------------------------------ |
 | Generic engine actions and browser behavior          | Upstream `agent-browser`        | `third_party/agent-browser/`                           |
 | Upstream revision selection and intake               | pyagentbrowser                  | `scripts/update_upstream.py` and the submodule gitlink |
-| Source transformations and protocol generation      | pyagentbrowser build crate      | `crates/agent-browser-build/`                          |
+| Source transformations                              | pyagentbrowser build crate      | `crates/agent-browser-build/`                          |
 | Embedded engine runtime contract                    | pyagentbrowser adapter          | `crates/agent-browser-adapter/src/`                    |
 | Rust runtime and Python binding                      | pyagentbrowser native extension | `crates/pyagentbrowser/`                               |
 | Typed workflows, evidence, safety, and lifecycle     | pyagentbrowser SDK              | `src/agentbrowser/`                                    |

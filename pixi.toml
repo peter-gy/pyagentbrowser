@@ -60,6 +60,7 @@ test-sdk = "make test-sdk"
 test-native = "make test-native"
 test-package = "make test-package"
 test-integration = "make test-integration"
+test-firefox = "make test-firefox"
 browser-install = { cmd = "uv run --no-sync python -m scripts.prepare_browser", depends-on = ["install"], description = "Find or download Chrome for Testing for browser feature work" }
 package = "make package"
 check-release = "make check-release"

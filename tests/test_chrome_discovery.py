@@ -39,6 +39,7 @@ def test_chrome_discovery_rejects_missing_env_override(tmp_path: Path) -> None:
     [
         "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
         "chrome-linux64/chrome",
+        "chrome-linux-arm64/chrome",
         "chrome",
         "chrome-win64/chrome.exe",
         "chrome.exe",

@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from contextlib import suppress
-from typing import Self, TypeVar
+from typing import Any, Self, TypeVar
 
+from agentbrowser.contracts.connection import Endpoint
 from agentbrowser.contracts.errors import ConfirmationRequired
 from agentbrowser.execution.commands import AsyncBoundExecutor, AsyncExecutor, Command
 from agentbrowser.execution.controller_async import AsyncController
@@ -24,7 +26,6 @@ from agentbrowser.features.storage.api import AsyncCookies, AsyncState, AsyncSto
 from agentbrowser.features.tabs.async_ import AsyncTabs
 from agentbrowser.features.webmcp.api import AsyncWebMCP
 from agentbrowser.launch import (
-    CDPTarget,
     LaunchConfiguration,
     LaunchOptions,
     SessionOptions,
@@ -117,17 +118,25 @@ class AsyncBrowser:
     @classmethod
     async def attach(
         cls,
-        target: CDPTarget,
+        endpoint: str | int,
         *,
+        headers: Mapping[str, str] | None = None,
+        capabilities: Mapping[str, Any] | None = None,
         launch: LaunchOptions | None = None,
         session: SessionOptions | None = None,
     ) -> AsyncBrowser:
-        """Create a browser and attach to a running CDP target."""
+        """Create a browser and attach to one that is already running.
+
+        `endpoint` is a local port or an `http`, `https`, `ws`, or `wss` URL.
+        The engine probes it for Chrome DevTools Protocol, WebDriver BiDi, and
+        WebDriver Classic. `headers` authenticate the connection and are sent
+        only to that endpoint. `capabilities` go to a WebDriver server.
+        """
         session_config = normalize_session(session)
         browser = cls._from_configuration(
             LaunchConfiguration.from_options(
                 launch,
-                attach=target,
+                attach=Endpoint(endpoint, headers, capabilities),
                 allowed_domains=session_config._allowed_domains(),
             ),
             session=session_config,

@@ -32,39 +32,6 @@ def frame_candidates(candidates: Sequence[_FrameLike]) -> tuple[str, ...]:
     )
 
 
-def collect_frame_records(
-    tree: Any,
-    parent_id: str | None,
-    records: list[tuple[Mapping[str, Any], str | None]],
-) -> None:
-    if not isinstance(tree, Mapping):
-        return
-    raw = tree.get("frame")
-    if not isinstance(raw, Mapping) or not isinstance(raw.get("id"), str):
-        return
-    frame_id = str(raw["id"])
-    declared_parent = raw.get("parentId")
-    records.append((raw, str(declared_parent) if isinstance(declared_parent, str) else parent_id))
-    children = tree.get("childFrames")
-    if isinstance(children, list):
-        for child in children:
-            collect_frame_records(child, frame_id, records)
-
-
-def merge_frame_records(
-    records: Sequence[tuple[Mapping[str, Any], str | None]],
-) -> list[tuple[Mapping[str, Any], str | None]]:
-    merged: dict[str, tuple[Mapping[str, Any], str | None]] = {}
-    for raw, parent_id in records:
-        frame_id = str(raw["id"])
-        existing = merged.get(frame_id)
-        if existing is None:
-            merged[frame_id] = (raw, parent_id)
-        else:
-            merged[frame_id] = (raw, existing[1] or parent_id)
-    return list(merged.values())
-
-
 def scroll_position(value: Any) -> ScrollPosition:
     if not isinstance(value, Mapping):
         raise NativeParseError("scroll position must be an object")

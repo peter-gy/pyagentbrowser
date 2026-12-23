@@ -9,6 +9,7 @@ Choose the lowest boundary that proves the supported contract, then add the next
 | `sdk_dx`       | Python API, models, refs, evidence, policy, lifecycle, embedded skills, and async behavior                                             |
 | `native_smoke` | [PyO3](https://pyo3.rs/) Rust-to-Python bindings, generated adapter, native helper processes, embedded data, and native protocol seams |
 | `integration`  | Real Chrome, page transitions, browser processes, direct CDP, and operating-system seams                                               |
+| `firefox`      | The `integration` seams that run on Firefox over WebDriver BiDi                                                                       |
 | `packaging`    | Wheel, source distribution, version, provenance, and release contracts                                                                 |
 
 ## Boundary selection
@@ -51,6 +52,7 @@ upstream suite covers generic engine behavior.
 make test-sdk
 make test-native
 make test-integration
+make test-firefox
 make test-package
 make rust-check rust-test
 make docs-check

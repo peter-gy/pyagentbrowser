@@ -40,7 +40,7 @@ session identity and browser lifecycle. `close_all()`
 attempts every registered close before reporting collected failures.
 
 The registry belongs to the current Python process. `get()` never starts or
-reattaches a browser. Use `Browser.attach(CDPTarget(...))` for an existing browser connection and
+reattaches a browser. Use `Browser.attach(endpoint)` for an existing browser connection and
 `browser.tabs.switch(id=...)` for an exact page. Use `browser.page.open(url)`
 to navigate to an application URL supplied by the user or calling host.
 
@@ -71,10 +71,12 @@ when the workflow requires containment outside the browser process.
 
 ## Confirmation
 
-`SessionOptions(confirm_actions=(...))` selects exact native action names that
-must pause before execution. A `click`, `fill`, `check`, `hover`, or `gettext`
-entry also covers that action through `page.find.role()` and the other semantic
-queries. A paused operation raises `ConfirmationRequired`
+`SessionOptions(confirm_actions=(...))` selects native actions that must pause
+before execution. An entry is an action name such as `cookies_set` or a category:
+`navigate`, `click`, `fill`, `eval`, `download`, `upload`, `snapshot`, `scroll`,
+`wait`, `read`, `get`, `interact`, `network`, or `state`. An entry covers the
+action through refs, `page.find` queries, and `browser.native`.
+`error.policy_action` names the action that paused. A paused operation raises `ConfirmationRequired`
 and carries a pending continuation when the action can resume:
 
 ```python

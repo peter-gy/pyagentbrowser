@@ -10,6 +10,22 @@ use std::{
 pub(crate) fn rewrite_browser_module(out_dir: &Path, source: &Path) -> PathBuf {
     let destination = out_dir.join("agent_browser_browser.rs");
     let contents = read_rewrite_source(source, "browser file").feature("embedding");
+    let contents = replace_once_named(
+        contents,
+        "released page session",
+        "    /// A page this session only observes: another live session pinned it, so it\n",
+        r#"    /// Forgets a detached session, so the next switch to its page attaches again.
+    pub fn release_page_session(&mut self, session_id: &str) {
+        for page in &mut self.pages {
+            if page.session_id == session_id {
+                page.session_id.clear();
+            }
+        }
+    }
+
+    /// A page this session only observes: another live session pinned it, so it
+"#,
+    );
     assert!(
         contents.contains("\"targetId\": p.target_id"),
         "upstream tab_list target id contract changed"
@@ -20,6 +36,7 @@ pub(crate) fn rewrite_browser_module(out_dir: &Path, source: &Path) -> PathBuf {
 
 /// Submodule and the declaration line that names it.
 const SESSION_SETTINGS_SUBMODULES: &[(&str, &str)] = &[
+    ("attach", "mod attach;\n"),
     ("patch", "mod patch;\n"),
     ("plan", "mod plan;\n"),
     ("proxy", "mod proxy;\n"),
@@ -56,21 +73,5 @@ pub(crate) fn rewrite_session_settings_module(out_dir: &Path, source: &Path) -> 
     let destination = out_dir.join("agent_browser_session_settings.rs");
     fs::write(destination.as_path(), contents)
         .expect("failed to write generated session settings file");
-    destination
-}
-
-/// Chrome 157 renamed the feature that exposes `document.modelContext` from
-/// `WebMCPTesting` to `WebMCP`. Chrome ignores a feature name it does not know,
-/// so the launch enables both.
-pub(crate) fn rewrite_chrome_module(out_dir: &Path, source: &Path) -> PathBuf {
-    let contents = read_rewrite_source(source, "Chrome launch file").feature("webmcp");
-    let contents = replace_once_named(
-        contents,
-        "WebMCP feature name",
-        "        enable_features.push(\"WebMCPTesting\".to_string());\n",
-        "        enable_features.push(\"WebMCPTesting\".to_string());\n        enable_features.push(\"WebMCP\".to_string());\n",
-    );
-    let destination = out_dir.join("agent_browser_cdp_chrome.rs");
-    fs::write(destination.as_path(), contents).expect("failed to write generated Chrome file");
     destination
 }

@@ -8,10 +8,10 @@ from agentbrowser.contracts.decode import (
     nullable_string,
     optional_flag,
     optional_int_field,
-    optional_mapping,
     optional_string,
     required_bool,
     required_int,
+    required_mapping,
     required_objects,
     required_string,
     string_mapping,
@@ -54,12 +54,6 @@ def _choice(data: Mapping[str, Any], field: str, choices: frozenset[str], *, act
 
 def _tier(data: Mapping[str, Any], *, action: str) -> FlowTier:
     return cast(FlowTier, _choice(data, "tier", _FLOW_TIERS, action=action))
-
-
-def _required_mapping(data: Mapping[str, Any], field: str, *, action: str) -> Mapping[str, Any]:
-    if field not in data:
-        raise NativeParseError(f"{action} field '{field}' is required")
-    return optional_mapping(data, field, action=action)
 
 
 def flow_recording_from_data(data: Mapping[str, Any]) -> FlowRecording:
@@ -200,7 +194,7 @@ def flow_summaries_from_data(data: Mapping[str, Any]) -> tuple[FlowSummary, ...]
             params=string_tuple(flow, "params", action=action),
             examples=string_mapping(flow, "examples", action=action),
             description=required_string(flow, "description", action=action),
-            input_schema=_required_mapping(flow, "inputSchema", action=action),
+            input_schema=required_mapping(flow, "inputSchema", action=action),
             param_sources=string_mapping(flow, "paramSources", action=action),
             item_fields=string_tuple(flow, "itemFields", action=action),
             recorded_on=required_string(flow, "recordedOn", action=action),

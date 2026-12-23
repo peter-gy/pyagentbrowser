@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 
-from agentbrowser import Browser, LaunchOptions
+from agentbrowser import Browser
 
 PAGE = """<!doctype html>
 <title>Catalog</title>
@@ -48,7 +48,8 @@ Thread(target=server.serve_forever, daemon=True).start()
 site = f"http://127.0.0.1:{server.server_port}"
 os.environ["AGENT_BROWSER_FLOWS_DIR"] = tempfile.mkdtemp(prefix="flows-")
 
-with Browser.launch(LaunchOptions(capture=["flow"])) as browser:
+with Browser.launch() as browser:
+    browser.flows.start()
     browser.page.open(f"{site}/?q=stove", wait_until="networkidle")
     for step in browser.flows.steps().steps:
         print(step.seq, step.command, step.requests)

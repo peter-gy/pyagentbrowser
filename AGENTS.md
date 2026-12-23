@@ -39,13 +39,14 @@ toolchain interpreter. Use `uv run --no-sync python` to import the SDK.
 
 For browser work, run `pixi run --locked browser-install`, then
 `pixi run --locked test-integration`. Browser downloads use the SDK's Chrome for
-Testing cache and are separate from `pixi.lock`. Linux arm64 needs an installed
-Chromium executable selected with `PYAGENTBROWSER_CHROME` because Chrome for
-Testing has no Linux arm64 download. In containers with restricted user
-namespaces, use `CI=1 pixi run --locked test-integration` to apply the upstream
-engine's CI launch settings. Start docs work with
-`pixi run --locked docs-dev` and validate it with
-`pixi run --locked docs-check`.
+Testing cache and are separate from `pixi.lock`. `PYAGENTBROWSER_CHROME` selects
+another Chromium executable. `pixi run --locked test-firefox` runs the Firefox
+seams with the Firefox on `PATH` or the one `PYAGENTBROWSER_FIREFOX` names. It
+needs Firefox 150 or newer from Mozilla, because the engine rejects the Snap
+package. In containers with restricted user namespaces, use
+`CI=1 pixi run --locked test-integration` to apply the upstream engine's CI
+launch settings. Start docs work with `pixi run --locked docs-dev` and validate
+it with `pixi run --locked docs-check`.
 
 Keep dependency ownership separate: update `pixi.toml` and `pixi.lock` for
 system tools, `pyproject.toml` and `uv.lock` for Python packages, and
@@ -73,6 +74,7 @@ through rustup. Docs commands also need Node.js and the pnpm version in
 | Wheel, sdist, and release contracts | `make test-package` |
 | Normal handoff | `make check` |
 | Real Chrome seams | `make test-integration` |
+| Real Firefox seams | `make test-firefox` |
 | Build and install artifacts | `make package` |
 | Full release gate | `make check-release` |
 

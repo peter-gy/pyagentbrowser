@@ -75,9 +75,12 @@ def test_frame_capture_clips_every_ancestor_viewport(
         inner_frame.wait_for_function("window.painted === true")
         browser.page.evaluate(painted)
         browser.page.wait_for_function("window.painted === true")
-        # Cross-process projection requires more than one iframe CDP session.
-        trees = browser.native.data("frame", list=True)["oopifFrameTrees"]
-        assert isinstance(trees, list) and len(trees) >= 2
+        frames = browser.page.frames.tree()
+        assert [frame.frame_id for frame in frames] == [
+            outer_frame.frame_id,
+            middle_frame.frame_id,
+            inner_frame.frame_id,
+        ]
         screenshot = inner_frame.capture.screenshot(tmp_path / "clipped.png", wait_ms=0)
         image = screenshot.pil(mode="RGB")
         assert image.size == (210, 130)
@@ -151,6 +154,7 @@ def test_stale_native_ref_replay_preserves_the_active_tab(chrome_path: Path) -> 
         first = browser.page
         snapshot = first.observe()
         reference = snapshot.one(role="button", name="Run")
+        first.open("data:text/html," + quote("<title>Reopened</title><button>Run</button>"))
         browser.tabs.new("data:text/html," + quote("<title>Second</title>"))
         with pytest.raises(BrowserError) as caught:
             browser.native.data(
@@ -162,3 +166,31 @@ def test_stale_native_ref_replay_preserves_the_active_tab(chrome_path: Path) -> 
             )
         assert caught.value.code == "stale_ref"
         assert browser.native.data("evaluate", script="document.title")["result"] == "Second"
+
+
+def test_frame_capture_selects_and_annotates_elements_in_the_frame(
+    chrome_path: Path, tmp_path: Path, frame_site: str
+) -> None:
+    (tmp_path / "frame.html").write_text(
+        "<!doctype html><body style='margin:0;background:blue'>"
+        "<button style='margin:20px 0 0 30px;width:60px;height:40px;border:0'>Go</button>"
+    )
+    other_site = frame_site.replace("127.0.0.1", "localhost")
+    (tmp_path / "index.html").write_text(
+        "<!doctype html><body style='margin:0'><iframe style='border:0;margin:50px 0 0 100px;"
+        f"width:300px;height:150px' src='{other_site}/frame.html'></iframe>"
+    )
+    with Browser.launch(
+        LaunchOptions(executable_path=chrome_path),
+        session=SessionOptions(session_id=f"frame-elements-{time.monotonic_ns()}"),
+    ) as browser:
+        browser.page.open(f"{frame_site}/index.html")
+        frame = browser.page.frames.get(selector="iframe")
+
+        element = frame.capture.screenshot(tmp_path / "element.png", selector="button")
+        annotated = frame.capture.screenshot(tmp_path / "annotated.png", annotate=True)
+
+        assert element.pil().size == (60, 40)
+        assert annotated.pil().size == (300, 150)
+        (label,) = annotated.annotations
+        assert (label.name, label.box.x, label.box.y) == ("Go", 30, 20)

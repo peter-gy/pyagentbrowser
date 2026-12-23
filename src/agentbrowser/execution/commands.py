@@ -56,12 +56,16 @@ class Controller(Protocol):
     _active_target_id: str | None
     _ref_generation: int
 
+    def _generation_of(self, target_id: str | None) -> int: ...
+
     def _command(self, action: str, *, _decode: Callable[[Data], T], **params: Any) -> T: ...
 
 
 class AsyncController(Protocol):
     _active_target_id: str | None
     _ref_generation: int
+
+    def _generation_of(self, target_id: str | None) -> int: ...
 
     async def _command(self, action: str, *, _decode: Callable[[Data], T], **params: Any) -> T: ...
 
@@ -116,7 +120,7 @@ class BoundExecutor:
 
     @property
     def generation(self) -> int:
-        return self._controller._ref_generation
+        return self._controller._generation_of(self.scope.target_id)
 
     def bind(self, scope: DocumentScope, *, ref_generation: int | None = None) -> BoundExecutor:
         return BoundExecutor(
@@ -176,7 +180,7 @@ class AsyncBoundExecutor:
 
     @property
     def generation(self) -> int:
-        return self._controller._ref_generation
+        return self._controller._generation_of(self.scope.target_id)
 
     def bind(
         self, scope: DocumentScope, *, ref_generation: int | None = None

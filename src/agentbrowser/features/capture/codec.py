@@ -9,22 +9,22 @@ from agentbrowser.features.capture.models import (
     Screenshot,
     ScreenshotAnnotation,
     ScreenshotBox,
+    ScreenshotFormat,
     ScreenshotObservation,
-    _normalize_image_format,
 )
 
 
 def screenshot_from_data(
     data: Mapping[str, Any],
     *,
-    format: str = "png",
+    format: ScreenshotFormat,
 ) -> Screenshot:
     path = data.get("path")
     if not isinstance(path, str):
         raise NativeParseError("Screenshot field 'path' must be a string")
     return Screenshot(
         path=Path(path),
-        format=_normalize_image_format(format),
+        format=format,
         annotations=_parse_screenshot_annotations(data.get("annotations")),
         raw=data,
     )
@@ -33,7 +33,7 @@ def screenshot_from_data(
 def screenshot_observation_from_data(
     data: Mapping[str, Any],
     *,
-    format: str = "png",
+    format: ScreenshotFormat,
 ) -> ScreenshotObservation:
     changed = data.get("changed")
     revision = data.get("revision")

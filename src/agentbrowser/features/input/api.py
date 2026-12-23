@@ -31,13 +31,17 @@ class Keyboard:
         """Press a key such as `Enter` or `Meta+K`."""
         self.executor.execute(Command("press", {"key": key}, decode=none))
 
-    def down(self, key: str, *, code: str | None = None, text: str | None = None) -> None:
-        """Dispatch a key-down event."""
-        self.dispatch("keyDown", key=key, code=code, text=text)
+    def down(self, key: str) -> None:
+        """Hold a key.
 
-    def up(self, key: str, *, code: str | None = None) -> None:
-        """Dispatch a key-up event."""
-        self.dispatch("keyUp", key=key, code=code)
+        A held modifier applies to later `browser.keyboard` and `browser.mouse`
+        input until `up()` releases it. Element clicks take `modifiers` instead.
+        """
+        self.executor.execute(Command("keydown", {"key": key}, decode=none))
+
+    def up(self, key: str) -> None:
+        """Release a held key."""
+        self.executor.execute(Command("keyup", {"key": key}, decode=none))
 
     def dispatch(
         self,
@@ -47,7 +51,7 @@ class Keyboard:
         code: str | None = None,
         text: str | None = None,
     ) -> None:
-        """Dispatch a low-level keyboard event."""
+        """Send one keyboard event with exactly the given fields."""
         self.executor.execute(
             Command(
                 "keyboard",
@@ -79,13 +83,17 @@ class AsyncKeyboard:
         """Press a key such as `Enter` or `Meta+K`."""
         await self.executor.execute(Command("press", {"key": key}, decode=none))
 
-    async def down(self, key: str, *, code: str | None = None, text: str | None = None) -> None:
-        """Dispatch a key-down event."""
-        await self.dispatch("keyDown", key=key, code=code, text=text)
+    async def down(self, key: str) -> None:
+        """Hold a key.
 
-    async def up(self, key: str, *, code: str | None = None) -> None:
-        """Dispatch a key-up event."""
-        await self.dispatch("keyUp", key=key, code=code)
+        A held modifier applies to later `browser.keyboard` and `browser.mouse`
+        input until `up()` releases it. Element clicks take `modifiers` instead.
+        """
+        await self.executor.execute(Command("keydown", {"key": key}, decode=none))
+
+    async def up(self, key: str) -> None:
+        """Release a held key."""
+        await self.executor.execute(Command("keyup", {"key": key}, decode=none))
 
     async def dispatch(
         self,
@@ -95,7 +103,7 @@ class AsyncKeyboard:
         code: str | None = None,
         text: str | None = None,
     ) -> None:
-        """Dispatch a low-level keyboard event."""
+        """Send one keyboard event with exactly the given fields."""
         await self.executor.execute(
             Command(
                 "keyboard",

@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from typing import Any
 
 import pytest
 from fakes import ScriptedNative
-from support.sdk import _browser
+from support.sdk import _browser, _command_without_id
 
 from agentbrowser import (
     AsyncBrowser,
@@ -15,6 +16,8 @@ from agentbrowser import (
     ElementGeometry,
     Frame,
     FrameLookupError,
+    HistoryResult,
+    NativeParseError,
     Page,
     ScrollResult,
 )
@@ -23,28 +26,18 @@ from agentbrowser.transport.async_ import AsyncNativeSession
 pytestmark = pytest.mark.sdk_dx
 
 
-def _frame_tree() -> dict[str, Any]:
-    return {
-        "frame": {"id": "main", "name": "", "url": "https://example.com"},
-        "childFrames": [
-            {
-                "frame": {
-                    "id": "preview",
-                    "name": "preview",
-                    "url": "https://example.com/preview",
-                },
-                "childFrames": [
-                    {
-                        "frame": {
-                            "id": "story",
-                            "name": "story",
-                            "url": "https://example.com/story",
-                        }
-                    }
-                ],
-            }
-        ],
-    }
+PREVIEW = {
+    "frameId": "preview",
+    "parentFrameId": "main",
+    "name": "preview",
+    "url": "https://example.com/preview",
+}
+STORY = {
+    "frameId": "story",
+    "parentFrameId": "preview",
+    "name": "story",
+    "url": "https://example.com/story",
+}
 
 
 @pytest.mark.parametrize("browser_type,frame_type", [(Browser, Frame), (AsyncBrowser, AsyncFrame)])
@@ -60,7 +53,7 @@ def test_frame_handles_require_explicit_identity(browser_type: Any, frame_type: 
 def test_page_and_frame_handles_apply_explicit_native_scope() -> None:
     def frame_reply(command: dict[str, Any]) -> dict[str, Any]:
         if command.get("list"):
-            return {"frameTree": _frame_tree()}
+            return {"frames": [PREVIEW, STORY]}
         return {"frame": "preview", "frameId": "preview"}
 
     def evaluate_reply(command: dict[str, Any]) -> dict[str, Any]:
@@ -98,19 +91,34 @@ def test_page_and_frame_handles_apply_explicit_native_scope() -> None:
     assert native.commands[4]["_frameId"] == "preview"
 
 
-def test_frame_tree_is_scoped_to_direct_children() -> None:
-    native = ScriptedNative({"frame": {"frameTree": _frame_tree()}})
+def test_frame_tree_binds_each_descendant_to_its_parent() -> None:
+    native = ScriptedNative(
+        {
+            "frame": lambda command: {
+                "frames": [STORY] if command["_frameId"] == "preview" else [PREVIEW, STORY]
+            }
+        }
+    )
     browser = _browser(native)
 
-    preview = browser.page.frames.get(name="preview")
-    story = preview.frames.get(name="story")
+    preview, story = browser.page.frames.tree()
 
-    assert preview.parent_frame_id == "main"
-    assert story.parent_frame_id == "preview"
+    assert (preview.frame_id, preview.parent_frame_id) == ("preview", "main")
+    assert (story.frame_id, story.parent_frame_id) == ("story", "preview")
+    assert [frame.frame_id for frame in preview.frames.tree()] == ["story"]
+
+
+@pytest.mark.parametrize("field", ["frameId", "parentFrameId", "name", "url"])
+def test_frame_tree_rejects_a_frame_without_a_required_field(field: str) -> None:
+    frame = {key: value for key, value in PREVIEW.items() if key != field}
+    browser = _browser(ScriptedNative({"frame": {"frames": [frame]}}))
+
+    with pytest.raises(NativeParseError, match=field):
+        browser.page.frames.tree()
 
 
 def test_frame_lookup_error_exposes_reason_and_bounded_candidates() -> None:
-    native = ScriptedNative({"frame": {"frameTree": _frame_tree()}})
+    native = ScriptedNative({"frame": {"frames": [PREVIEW, STORY]}})
     browser = _browser(native)
 
     with pytest.raises(FrameLookupError) as missing:
@@ -126,7 +134,7 @@ def test_frame_lookup_error_exposes_reason_and_bounded_candidates() -> None:
 def test_frame_selector_rejects_multiple_iframe_elements() -> None:
     native = ScriptedNative(
         {
-            "frame": {"frameTree": _frame_tree()},
+            "frame": {"frames": [PREVIEW, STORY]},
             "evaluate": {"result": 2},
         }
     )
@@ -210,7 +218,7 @@ def test_geometry_reports_bounds_and_overflow() -> None:
 def test_async_frame_handles_apply_the_same_explicit_scope() -> None:
     def frame_reply(command: dict[str, Any]) -> dict[str, Any]:
         if command.get("list"):
-            return {"frameTree": _frame_tree()}
+            return {"frames": [PREVIEW, STORY]}
         return {"frame": "preview", "frameId": "preview"}
 
     def evaluate_reply(command: dict[str, Any]) -> dict[str, Any]:
@@ -236,3 +244,31 @@ def test_async_frame_handles_apply_the_same_explicit_scope() -> None:
         await browser.close()
 
     asyncio.run(run())
+
+
+def test_history_reports_whether_earlier_refs_still_work() -> None:
+    native = ScriptedNative(
+        {
+            "back": {"url": "https://example.com/list", "refsValid": True},
+            "forward": {"url": "https://example.com/item", "refsValid": False},
+        }
+    )
+    page = _browser(native).page
+
+    assert page.back() == HistoryResult("https://example.com/list", refs_valid=True)
+    assert page.forward() == HistoryResult("https://example.com/item", refs_valid=False)
+
+
+def test_upload_resolves_relative_paths_against_the_python_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    native = ScriptedNative({"upload": {"uploaded": 2, "selector": "#files"}})
+
+    _browser(native).page.upload("#files", "report.csv", tmp_path / "notes.txt")
+
+    assert _command_without_id(native.commands[0]) == {
+        "action": "upload",
+        "selector": "#files",
+        "files": [str(tmp_path / "report.csv"), str(tmp_path / "notes.txt")],
+    }

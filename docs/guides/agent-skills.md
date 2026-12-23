@@ -85,7 +85,7 @@ print(skills.available())
 print(skills.read("core"))
 ```
 
-The `core` skill teaches the engine's browser interaction workflow. `read(name)` returns its `SKILL.md` content.
+The `core` skill teaches the engine's browser interaction workflow. `read(name)` returns its `SKILL.md` content. Other skills cover one product or task. For example, `vercel` covers protected deployments and feature flag variants, and `poppy` covers the experimental Personal Agent Protocol browser join.
 
 ### Inspect supporting parts
 

@@ -22,9 +22,13 @@ Set `AGENT_BROWSER_EXECUTABLE_PATH` or `LaunchOptions.executable_path` when disc
 
 On displayless Linux hosts, headed mode uses [Xvfb](https://www.x.org/releases/current/doc/man/man1/Xvfb.1.xhtml), a virtual X display server, by default. `LaunchOptions(no_xvfb=True)` requires an available display.
 
+`EngineUnavailableError.code` names the cause when an engine, driver, or provider cannot start. See [the code table](/guides/engines#handle-a-missing-engine-or-an-unsupported-action).
+
+On Linux systems where `kernel.apparmor_restrict_unprivileged_userns` is `1`, such as recent Ubuntu releases, a downloaded Chrome can exit with `No usable sandbox!`. The launch error names a system Chrome when one is installed. Select it with `LaunchOptions.executable_path`, or [add an AppArmor profile](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md) for the downloaded binary.
+
 ## The engine reports a warning
 
-Typed methods and `browser.native.data()` emit an `EngineWarning` through Python's [`warnings`](https://docs.python.org/3/library/warnings.html) module when the engine attaches an advisory to a response. The engine warns when Chrome is behind the current stable release and the newer releases fixed CVEs, and when a JavaScript dialog blocks the page.
+Typed methods and `browser.native.data()` emit an `EngineWarning` through Python's [`warnings`](https://docs.python.org/3/library/warnings.html) module when the engine attaches an advisory to a response. The engine warns when Chrome is behind the current stable release and the newer releases fixed CVEs, and when a JavaScript dialog blocks the page. It also warns when a page is still scrolling three seconds after an action, or rewrites a value that a form action entered.
 
 ```python
 import warnings
@@ -38,9 +42,9 @@ Run `ensure_installed()` or update the selected Chrome to clear the release warn
 
 ## Attachment cannot select a tab
 
-Confirm that the remote-debugging port or WebSocket URL belongs to the intended browser. `agentbrowser.CDPTarget` accepts exactly one endpoint.
+Confirm that the remote-debugging port or URL belongs to the intended browser. Firefox accepts one WebDriver BiDi client at a time, so end the other session first.
 
-Attachment selects a responsive page target. If every renderer is discarded, it attempts to reactivate the first one. A remaining failure raises `BrowserError`.
+On CDP endpoints, attachment selects a responsive page target. If every renderer is discarded, it attempts to reactivate the first one. A remaining failure raises `BrowserError`.
 
 For a pinned attached session, `BrowserError.code == "tab_gone"` means another client closed the bound page target. Inspect `error.response["data"]` for the target ID and optional last URL before choosing a recovery tab.
 
@@ -71,6 +75,10 @@ except StaleRefError as error:
 
 Pass new role, name, or text criteria when the accessible identity changed.
 
+## A form action was refused
+
+`FormRefusedError` means the control kept its value. `reason` names the cause, and `options` lists the choices when `select` matched none. See [Fill forms and handle refusals](/guides/interact#fill-forms-and-handle-refusals).
+
 ## A direct CDP handle became stale
 
 Navigation, document replacement, history movement, tab changes, new windows, browser relaunch, URL-based accessibility audits, and close invalidate cached direct CDP page state.
@@ -79,7 +87,7 @@ Resolve the frame or execution context again. A direct page-target handle resolv
 
 ## An action completed before an error
 
-`ActionTransitionError` means the ref mutation succeeded and its wait, resulting snapshot, or diff failed later.
+`ActionTransitionError` means the ref mutation succeeded and its observation, wait, resulting snapshot, or diff failed later.
 
 ```python
 try:
@@ -102,6 +110,8 @@ try:
 except ConfirmationRequired as required:
     result = required.pending.confirm()
 ```
+
+`required.policy_action` names the native action that needs approval. A `confirm_actions` or policy entry can match that name or its [category](/concepts/safety#confirm-selected-actions). For example, `eval` also pauses `page.wait_for_function()`, and `network` pauses `browser.flows.start()`.
 
 `browser.native.execute()` preserves the confirmation-required response as a raw envelope for protocol-level callers.
 

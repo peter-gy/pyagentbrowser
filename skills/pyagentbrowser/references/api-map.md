@@ -6,6 +6,8 @@ session boundary.
 
 | Task | Python surface | Result |
 | --- | --- | --- |
+| Launch Firefox | `Browser.launch(LaunchOptions(engine="firefox"))` | A controller with the same page methods |
+| Attach to a running browser | `Browser.attach(port_or_url)` | A controller that detaches on close |
 | Open a page | `browser.page.open(url)` | `None` after navigation completes |
 | Read the current location | `page.url()` and `page.title()` | URL and page title strings |
 | Bind one exact tab | `browser.tabs.get(id=...)` | `Page` with stable target identity |
@@ -13,6 +15,7 @@ session boundary.
 | Inspect descendant frames | `page.frames.tree()` | `Frame` handles with identities and parent links |
 | Bind one child frame | `page.frames.get(selector=...)` | `Frame` with scoped operations |
 | Act with evidence | `snapshot.one(...).click()` | `ActionResult` with before, after, and diff |
+| Act and collect failed requests | `snapshot.one(...).click(observe=True)` | `ActionResult.observation` with requests and page errors |
 | Act through a live locator | `page.find.role(...).click()` | The same scoped live query |
 | Read a page | `page.read(url)` | `ReadResult` with content and source metadata |
 | Wait for state | `browser.page.wait_for_*()` | `None` after the condition passes |
@@ -26,7 +29,7 @@ session boundary.
 | Inspect the native session | `browser.session.status()` | Typed identity and lifecycle state |
 | Call page tools | `browser.webmcp` | Typed WebMCP tools and invocations |
 | Tell apart same-named controls | `snapshot.one(..., hint="Invoice 42")` | The ref whose hint contains the text |
-| Record a repeatable task | `Browser.launch(LaunchOptions(capture=["flow"]))`, then `browser.flows.save(name, params=...)` | `SavedFlow` with params, requests, and writes |
+| Record a repeatable task | `browser.flows.start()`, the task, then `browser.flows.save(name, params=...)` | `SavedFlow` with params, requests, and writes |
 | Run a saved flow | `browser.flows.run(name, params=...)` | `FlowRun` with the JSON answer and the tier that produced it |
 | Use a CDP session | `browser.cdp` | Direct protocol targets and execution contexts |
 | Call any native action | `browser.native.execute()` | Complete native response envelope |

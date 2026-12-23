@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any, cast
 
 from agentbrowser.contracts.decode import (
     nullable_string,
     optional_int_field,
     optional_string,
+    required_bool,
     required_int,
+    required_number,
     required_string,
 )
 from agentbrowser.contracts.errors import NativeParseError
@@ -19,7 +22,10 @@ from agentbrowser.features.diagnostics.models import (
     AccessibilityTargetPart,
     ConsoleMessage,
     PageError,
+    ScreenshotDiff,
+    UrlDiff,
 )
+from agentbrowser.features.evidence.codec import snapshot_diff_from_data
 
 
 def accessibility_audit_from_data(data: Mapping[str, Any]) -> AccessibilityAudit:
@@ -62,6 +68,45 @@ def page_errors_from_data(data: Mapping[str, Any]) -> tuple[PageError, ...]:
             column=optional_int_field(item, "column", action="errors"),
         )
         for item in _entries(data, "errors", action="errors")
+    )
+
+
+def screenshot_diff_from_data(data: Mapping[str, Any]) -> ScreenshotDiff:
+    action = "diff_screenshot"
+    different_pixels = required_int(data, "differentPixels", action=action)
+    same_size = data.get("dimensionMismatch") is None
+    path = optional_string(data, "diffPath", action=action)
+    # The engine echoes the requested path even when it had no diff to write.
+    written = path is not None and same_size and different_pixels > 0
+    return ScreenshotDiff(
+        matched=required_bool(data, "match", action=action),
+        mismatch_percentage=required_number(data, "mismatchPercentage", action=action),
+        different_pixels=different_pixels,
+        total_pixels=required_int(data, "totalPixels", action=action),
+        same_size=same_size,
+        path=Path(path) if path is not None and written else None,
+        raw=data,
+    )
+
+
+def url_diff_from_data(data: Mapping[str, Any]) -> UrlDiff:
+    action = "diff_url"
+    snapshot = data.get("snapshot")
+    if not isinstance(snapshot, Mapping):
+        raise NativeParseError("diff_url field 'snapshot' must be an object")
+    screenshot = data.get("screenshot")
+    if screenshot is not None and not isinstance(screenshot, Mapping):
+        raise NativeParseError("diff_url field 'screenshot' must be an object")
+    return UrlDiff(
+        before_url=required_string(data, "url1", action=action),
+        after_url=required_string(data, "url2", action=action),
+        snapshot=snapshot_diff_from_data(cast(Mapping[str, Any], snapshot)),
+        screenshot=(
+            screenshot_diff_from_data(cast(Mapping[str, Any], screenshot))
+            if screenshot is not None
+            else None
+        ),
+        raw=data,
     )
 
 

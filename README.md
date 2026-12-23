@@ -78,8 +78,11 @@ Use [`page.find`](docs/guides/interact.md) for live element queries and
   evaluation, waits, scrolling, capture, and ref actions share one target.
 - **Deliver evidence.** Read screenshot bytes and MIME metadata, and inspect
   structured snapshots and action results.
-- **Manage sessions.** Launch a browser or attach to an existing one. Work with
-  tabs, cookies, saved state, and explicit cleanup.
+- **Choose a browser.** Launch Chrome or
+  [Firefox](docs/guides/engines.md), or attach to a running browser by port or
+  URL. Page, frame, and ref handles work the same way on each one.
+- **Manage sessions.** Work with tabs, cookies, saved state, and explicit
+  cleanup.
 - **Control actions.** Configure domain restrictions and confirmation policy
   for operations through the native engine.
 - **Replay recorded tasks.** Record a task once as a

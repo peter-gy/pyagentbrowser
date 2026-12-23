@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from agentbrowser.contracts.connection import normalize_url
+from agentbrowser.contracts.decode import none
 from agentbrowser.contracts.errors import ConfirmationRequired
 from agentbrowser.contracts.protocol import optional
 from agentbrowser.execution.commands import Command, Executor
@@ -16,8 +17,13 @@ from agentbrowser.features.tabs.codec import (
     tab_switch_from_data,
     tabs_from_data,
 )
-from agentbrowser.features.tabs.models import TabCloseResult, TabInfo, TabSwitchResult
-from agentbrowser.features.tabs.shared import _tab_selector, _tab_with_label
+from agentbrowser.features.tabs.models import TabCloseResult, TabInfo, TabKeep, TabSwitchResult
+from agentbrowser.features.tabs.shared import (
+    _keep_mode,
+    _no_tab_message,
+    _tab_selector,
+    _tab_with_label,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,7 +74,7 @@ class Tabs:
         else:
             matches = [tab for tab in tabs if id in {tab.id, tab.target_id}]
         if not matches:
-            raise LookupError("no browser page matched the requested tab")
+            raise LookupError(_no_tab_message(tabs, id=id, label=label, index=index))
         if len(matches) > 1:
             raise LookupError("multiple browser pages matched the requested tab")
         tab = matches[0]
@@ -79,7 +85,12 @@ class Tabs:
         """Open a new tab and return its metadata."""
         return self.executor.execute(
             Command(
-                "tab_new", {"url": optional(url), "label": optional(label)}, decode=tab_from_data
+                "tab_new",
+                {
+                    "url": optional(normalize_url(url) if url is not None else None),
+                    "label": optional(label),
+                },
+                decode=tab_from_data,
             )
         )
 
@@ -164,6 +175,25 @@ class Tabs:
                 {"tabId": self._resolve_selector(id=id, label=label, index=index, required=True)},
                 decode=tab_switch_from_data,
             )
+        )
+
+    def keep(
+        self,
+        mode: TabKeep,
+        *,
+        id: str | None = None,
+        label: str | None = None,
+        index: int | None = None,
+    ) -> None:
+        """Set how a tab runs in the background, for the active tab by default.
+
+        `live` keeps full speed, `throttled` restores the browser default, and
+        `frozen` pauses the page until a command runs on it. The active tab
+        cannot be frozen.
+        """
+        tab = self._resolve_selector(id=id, label=label, index=index)
+        self.executor.execute(
+            Command("tab_keep", {"keep": _keep_mode(mode), "tabId": tab}, decode=none)
         )
 
     def close(

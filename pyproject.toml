@@ -1,6 +1,6 @@
 [project]
 name = "pyagentbrowser"
-version = "0.43.0.2"
+version = "0.45.1rc0"
 description = "Python SDK for controlling the native agent-browser engine in-process"
 readme = "README.md"
 authors = [
@@ -122,9 +122,7 @@ exclude = [
     "third_party/agent-browser/benchmarks/**",
     "third_party/agent-browser/bin/**",
     "third_party/agent-browser/cli/src/chat.rs",
-    "third_party/agent-browser/cli/src/doctor/**",
     "third_party/agent-browser/cli/src/main.rs",
-    "third_party/agent-browser/cli/src/output.rs",
     "third_party/agent-browser/cli/src/skills.rs",
     "third_party/agent-browser/cli/src/upgrade.rs",
     "third_party/agent-browser/docker/**",
@@ -153,8 +151,6 @@ include = [
     { path = "rust-toolchain.toml", format = "sdist" },
     { path = "third_party/agent-browser/LICENSE", format = "sdist" },
     { path = "third_party/agent-browser/cli/Cargo.toml", format = "sdist" },
-    { path = "third_party/agent-browser/cli/build.rs", format = "sdist" },
-    { path = "third_party/agent-browser/cli/cdp-protocol/**/*", format = "sdist" },
     { path = "third_party/agent-browser/cli/src/**/*", format = "sdist" },
     { path = "third_party/agent-browser/skill-data/**/*", format = "sdist" },
 ]
@@ -178,6 +174,7 @@ filterwarnings = [
     "error",
 ]
 markers = [
+    "firefox: integration checks that launch or attach to Firefox",
     "integration: real browser checks for Python, PyO3, adapter, and CDP seams",
     "native_smoke: PyO3 and generated-adapter boundary checks",
     "packaging: wheel, sdist, and release-boundary contract tests",

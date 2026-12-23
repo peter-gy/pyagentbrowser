@@ -1,12 +1,15 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
-from agentbrowser.contracts.errors import NativeParseError
+from agentbrowser.contracts.errors import BrowserError, ConfirmationRequired, NativeParseError
 from agentbrowser.contracts.protocol import optional
 from agentbrowser.execution.commands import AsyncExecutor, Command, Executor
+from agentbrowser.features.input.errors import form_error
+from agentbrowser.features.input.models import KeyModifier, MouseButton
+from agentbrowser.features.input.params import pointer_params
 
 T = TypeVar("T")
 
@@ -108,9 +111,31 @@ class Query:
         if self.executor is None:
             raise TypeError("query requires a browser")
 
-    def click(self) -> Self:
-        """Click the current match."""
-        return self._act("click", decode=lambda _data: self)
+    def click(
+        self,
+        *,
+        button: MouseButton = "left",
+        modifiers: Sequence[KeyModifier] = (),
+    ) -> Self:
+        """Click the current match with `modifiers` held."""
+        return self._act(
+            "click",
+            decode=lambda _data: self,
+            **pointer_params(button=button, modifiers=modifiers),
+        )
+
+    def dblclick(
+        self,
+        *,
+        button: MouseButton = "left",
+        modifiers: Sequence[KeyModifier] = (),
+    ) -> Self:
+        """Send two full clicks to the current match with `modifiers` held."""
+        return self._act(
+            "click",
+            decode=lambda _data: self,
+            **pointer_params(button=button, modifiers=modifiers, click_count=2),
+        )
 
     def fill(self, value: str) -> Self:
         """Fill the current match."""
@@ -143,17 +168,24 @@ class Query:
                 "hover": "hover",
                 "text": "gettext",
             }[subaction]
-            return self.executor.execute(
-                Command(action, {"selector": self.selector, **params}, decode=decode)
+            command = Command(action, {"selector": self.selector, **params}, decode=decode)
+        else:
+            command = Command(
+                cast(str, self.action),
+                {**dict(self.params or {}), "subaction": subaction, **params},
+                decode=decode,
             )
-        action = self.action
-        if action is None:
-            raise RuntimeError("query has no native action")
-        return self.executor.execute(
-            Command(
-                action, {**dict(self.params or {}), "subaction": subaction, **params}, decode=decode
-            )
-        )
+        try:
+            return self.executor.execute(command)
+        except ConfirmationRequired as error:
+            if error.pending is not None:
+                error.pending = error.pending.map_error(form_error)
+            raise
+        except BrowserError as error:
+            mapped = form_error(error)
+            if mapped is error:
+                raise
+            raise mapped from error
 
 
 def _text(data: Mapping[str, Any]) -> str:
@@ -266,9 +298,31 @@ class AsyncQuery:
         if self.executor is None:
             raise TypeError("query requires a browser")
 
-    async def click(self) -> Self:
-        """Click the current match."""
-        return await self._act("click", decode=lambda _data: self)
+    async def click(
+        self,
+        *,
+        button: MouseButton = "left",
+        modifiers: Sequence[KeyModifier] = (),
+    ) -> Self:
+        """Click the current match with `modifiers` held."""
+        return await self._act(
+            "click",
+            decode=lambda _data: self,
+            **pointer_params(button=button, modifiers=modifiers),
+        )
+
+    async def dblclick(
+        self,
+        *,
+        button: MouseButton = "left",
+        modifiers: Sequence[KeyModifier] = (),
+    ) -> Self:
+        """Send two full clicks to the current match with `modifiers` held."""
+        return await self._act(
+            "click",
+            decode=lambda _data: self,
+            **pointer_params(button=button, modifiers=modifiers, click_count=2),
+        )
 
     async def fill(self, value: str) -> Self:
         """Fill the current match."""
@@ -301,14 +355,21 @@ class AsyncQuery:
                 "hover": "hover",
                 "text": "gettext",
             }[subaction]
-            return await self.executor.execute(
-                Command(action, {"selector": self.selector, **params}, decode=decode)
+            command = Command(action, {"selector": self.selector, **params}, decode=decode)
+        else:
+            command = Command(
+                cast(str, self.action),
+                {**dict(self.params or {}), "subaction": subaction, **params},
+                decode=decode,
             )
-        action = self.action
-        if action is None:
-            raise RuntimeError("query has no native action")
-        return await self.executor.execute(
-            Command(
-                action, {**dict(self.params or {}), "subaction": subaction, **params}, decode=decode
-            )
-        )
+        try:
+            return await self.executor.execute(command)
+        except ConfirmationRequired as error:
+            if error.pending is not None:
+                error.pending = error.pending.map_error(form_error)
+            raise
+        except BrowserError as error:
+            mapped = form_error(error)
+            if mapped is error:
+                raise
+            raise mapped from error

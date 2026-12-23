@@ -89,18 +89,14 @@ def _tabs_data() -> dict[str, Any]:
 def _frame_tree_data() -> dict[str, Any]:
     return {
         "targetId": TARGET_ID,
-        "frameTree": {
-            "frame": {"id": "main", "name": "", "url": ORIGIN},
-            "childFrames": [
-                {
-                    "frame": {
-                        "id": "preview",
-                        "name": "preview",
-                        "url": f"{ORIGIN}/preview",
-                    }
-                }
-            ],
-        },
+        "frames": [
+            {
+                "frameId": "preview",
+                "parentFrameId": "main",
+                "name": "preview",
+                "url": f"{ORIGIN}/preview",
+            }
+        ],
     }
 
 
@@ -502,7 +498,7 @@ def test_content_frame_translates_native_generation_expiry() -> None:
         ref = browser.page.observe().one(role="iframe", name="Preview")
         with pytest.raises(ConfirmationRequired) as required:
             ref.content_frame()
-        with pytest.raises(StaleRefError, match="stale snapshot ref"):
+        with pytest.raises(StaleRefError, match="@e1 is stale"):
             required.value.pending.confirm()
     finally:
         browser.close()
@@ -516,7 +512,7 @@ def test_async_content_frame_translates_native_generation_expiry() -> None:
             ref = (await browser.page.observe()).one(role="iframe", name="Preview")
             with pytest.raises(ConfirmationRequired) as required:
                 await ref.content_frame()
-            with pytest.raises(AsyncStaleRefError, match="stale snapshot ref"):
+            with pytest.raises(AsyncStaleRefError, match="@e1 is stale"):
                 await required.value.pending.confirm()
         finally:
             await browser.close()

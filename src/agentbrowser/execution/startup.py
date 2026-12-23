@@ -15,6 +15,7 @@ _SKIP_AUTO_INSTALL_ACTIONS = {
     "",
     INTERNAL_SHUTDOWN_ACTION,
     "close",
+    "cdp_url",
     "read",
     "har_stop",
     "flow_save",
@@ -41,6 +42,8 @@ _SKIP_AUTO_INSTALL_ACTIONS = {
     "stream_disable",
     "stream_status",
     "session_info",
+    "webmcp_cancel",
+    "webmcp_result",
 }
 
 
@@ -60,10 +63,13 @@ def _uses_local_chrome(params: Mapping[str, Any]) -> bool:
         return False
     if os.environ.get("AGENT_BROWSER_EXECUTABLE_PATH"):
         return False
-    if os.environ.get("AGENT_BROWSER_CDP") or os.environ.get("AGENT_BROWSER_AUTO_CONNECT"):
+    if _environment("AGENT_BROWSER_CDP") or _environment("AGENT_BROWSER_PROVIDER"):
         return False
-    provider = os.environ.get("AGENT_BROWSER_PROVIDER")
-    return provider is None or provider.strip().lower() in {"", "ios", "safari"}
+    return _environment("AGENT_BROWSER_AUTO_CONNECT").lower() in {"", "0", "false", "no"}
+
+
+def _environment(name: str) -> str:
+    return os.environ.get(name, "").strip()
 
 
 def _present(value: Any) -> bool:

@@ -40,7 +40,7 @@ isolated workspace and leaves the source pin, manifests, and lockfiles
 unchanged. It uses `target/upstream-check` for its build cache.
 
 The report includes source and dependency changes, Cargo feature declarations,
-package compilation settings, protocol-generation inputs, applied patches, and
+package compilation settings, build script changes, applied patches, and
 optional compilation results. Feature and compilation-setting changes require
 review because the adapter owns the manifest used to compile embedded source.
 Changes that require source review appear in `review_required` and produce a
@@ -82,7 +82,6 @@ Before applying the update, classify the candidate diff:
 | Registered Rust module            | Re-audit adapter module registry and rewrite anchors                             |
 | Command or response contract      | Check raw compatibility, typed decoding, safety, and lifecycle                   |
 | Browser process or state behavior | Check PyO3 ownership and integration seams                                       |
-| Protocol schema                   | Regenerate and compile adapter protocol types                                    |
 | `skill-data`                      | Verify embedded resource parsing and package payload                             |
 | Cargo dependencies or features    | Reconcile adapter dependencies, refresh the root lock, and re-audit build inputs |
 | License or third-party notice     | Update packaged license material                                                 |
@@ -114,7 +113,7 @@ before release.
 ## Generated adapter source
 
 The [generated adapter contract](generated-adapter.md) owns the module registry,
-rewrite-anchor, confirmation, namespace, tab-binding, protocol-generation,
+rewrite-anchor, confirmation, command-scope, engine-context, tab-binding,
 stream, and dashboard rules. Follow its audit and validation sequence after an
 upstream pin changes.
 
@@ -197,6 +196,7 @@ fails, publish the fix under a new version and tag.
 | Native embedding       | `make test-native`          | PyO3, generated adapter, sidecars, provenance                            |
 | Rust ownership         | `make rust-check rust-test` | Rust source or generator logic                                           |
 | Real browser           | `make test-integration`     | Chrome, CDP, process, or page-transition behavior                        |
+| Firefox                | `make test-firefox`         | Command scope, engine selection, or attachment on WebDriver BiDi          |
 | Documentation site     | `make docs-check`           | TypeScript config, build, links, navigation, metadata, and public assets |
 | Distribution           | `make test-package`         | Metadata, payload, version, provenance rules                             |
 | Installed artifacts    | `make package`              | Build inputs, extras, ABI, wheel, or sdist changes                       |

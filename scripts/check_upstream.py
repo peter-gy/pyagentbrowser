@@ -133,11 +133,10 @@ def audit(candidate: Path, *, compile_adapter: bool) -> dict[str, Any]:
         changes["modules"] = _changes(
             _inventory(baseline, "cli/src/**/*"), _inventory(candidate, "cli/src/**/*")
         )
-        changes["generator"] = _changes(
-            _inventory(baseline, "cli/build.rs") | _inventory(baseline, "cli/cdp-protocol/**/*"),
-            _inventory(candidate, "cli/build.rs") | _inventory(candidate, "cli/cdp-protocol/**/*"),
+        changes["build"] = _changes(
+            _inventory(baseline, "cli/build.rs"), _inventory(candidate, "cli/build.rs")
         )
-        for kind in ("dependencies", "configuration", "generator"):
+        for kind in ("dependencies", "configuration", "build"):
             if any(changes[kind].values()):
                 report["review_required"].append(kind)
         if changes["modules"]["added"] or changes["modules"]["deleted"]:

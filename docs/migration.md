@@ -1,11 +1,84 @@
 ---
 title: Migration guide
-description: Update applications for pyagentbrowser 0.43 and 0.41 contracts and the scoped browser agent API.
+description: Update applications for pyagentbrowser 0.45, 0.43, and 0.41 contracts and the scoped browser agent API.
 ---
 
 # Migration guide
 
 Each section lists the replacement for a changed contract.
+
+## Upgrade to pyagentbrowser 0.45
+
+### Pass the endpoint to `Browser.attach()`
+
+`Browser.attach()` takes a local port or a URL, and `CDPTarget` is gone. The engine probes the endpoint, so the same call attaches to Chrome, Firefox, and a WebDriver server:
+
+```python
+from agentbrowser import Browser
+
+browser = Browser.attach(9222)
+browser = Browser.attach("wss://browser.example.com", headers={"Authorization": "Bearer ..."})
+```
+
+Remove `auto_connect`. The endpoint always took precedence over it. `attach(..., launch=...)` raises `ValueError` for options that only a local launch can honor, such as `profile`, `extensions`, and `args`.
+
+### Omit `allowed_domains` to run without containment
+
+`SessionOptions.allowed_domains` defaults to `None`. An empty sequence raises `ValueError`, and so does an `AGENT_BROWSER_ALLOWED_DOMAINS` variable that lists no domain. Earlier releases ran without containment in both cases. Pass at least one domain, or omit the option and unset the variable.
+
+### Opt in to smooth scrolling
+
+Chrome and Firefox launch with smooth scrolling off, and input commands return after the page stops scrolling. Pass `LaunchOptions(smooth_scrolling=True)` for a page or a recording that needs the animation.
+
+### Take a new snapshot after a page load
+
+A ref from a replaced document raises `StaleRefError`. A replaced iframe expires only the refs inside it, and on Chrome the refs of one tab stay valid while another tab is active. `page.back()` and `page.forward()` restore the earlier refs when the browser restores the page from its [Back/Forward Cache](https://web.dev/articles/bfcache).
+
+### Catch `FormRefusedError` for a control that refuses an action
+
+`fill`, `type`, `check`, `uncheck`, and `select` check the control first and leave its value unchanged when they cannot act. `FormRefusedError` inherits from `BrowserError` and names the cause in `reason`, such as `disabled` or `option_not_found`. Pass the option to `Ref.select()` by position. `ref.select(value="b")` is now `ref.select("b")`.
+
+### Press and release keys by name
+
+`keyboard.down(key)` and `keyboard.up(key)` send the complete key event and hold modifiers for later keyboard and mouse input. They no longer take `code` or `text`. Use `keyboard.dispatch()` to set those fields.
+
+### Read typed diff results
+
+`browser.diff.snapshot(path)` compares the page with a snapshot file, and `browser.diff.snapshot()` with the tab's last snapshot. It takes capture settings as `spec=SnapshotSpec(...)`. `snapshot.diff()` compares a captured snapshot with the current page. `browser.diff.screenshot()` and `browser.diff.url()` return `ScreenshotDiff` and `UrlDiff`.
+
+### Match the screenshot format to the path
+
+The path suffix selects the screenshot format. A `format` that conflicts with the suffix raises `ValueError`, and so does a `.webp` path. `click(new_tab=True)` raises `ValueError` when it is combined with `button`, `modifiers`, or `click_count`.
+
+### Review policy entries that name a category member
+
+The engine maps every action to a policy category, and an action name now covers its whole category. An entry in `confirm_actions` or a policy file that names no action or category raises `ValueError`. A `click` rule also covers `dblclick`, for example. `page.wait_for_function()` runs page script, so a policy with an allow list must allow `evaluate` as well as `wait`. [Browser safety](/concepts/safety) lists the categories.
+
+### Clear stored state by target
+
+`browser.state.clear()` needs exactly one of a path, `restore_key`, or `all=True`:
+
+```python
+browser.state.clear(all=True)
+```
+
+`browser.state.list()` returns `StateFile` values and `browser.state.show(path)` returns `StateFileDetails`. Replace `list()["files"]` with iteration and `show(path)["state"]` with `show(path).state`.
+
+### Send session settings through `settings` in raw commands
+
+The engine ignores the top-level `pinTab`, `restoreKey`, `restoreSave`, and `restoreCheck*` fields of a raw command. Use `SessionOptions(pin_tab=...)` and `RestoreOptions`, or send `settings={"pin-tab": True}` with the command.
+
+### Read frames from `frames` in raw `frame` listings
+
+`browser.native.data("frame", list=True)` returns `frames`, a flat list of `frameId`, `parentFrameId`, `name`, and `url`. `frameTree` and `oopifFrameTrees` are gone. A frame URL now includes its fragment, so `frames.get(url=...)` must include it too.
+
+### Open loopback hosts over HTTP
+
+`page.open("localhost:8000")` opens `http://localhost:8000`. Other hosts without a scheme still use HTTPS. `tabs.new()` adds the scheme by the same rule.
+
+### Load the `vercel` skill
+
+The bundled `protected-vercel-deployments` skill is now `vercel`.
 
 ## Upgrade to pyagentbrowser 0.43
 
@@ -19,7 +92,8 @@ import pytest
 from agentbrowser import EngineWarning
 
 with pytest.warns(EngineWarning, match="dialog is blocking the page"):
-    publish.click()
+    browser.page.find.role("button", name="Publish").click()
+browser.dialogs.accept()
 ```
 
 ```toml
@@ -41,7 +115,7 @@ Code that parses tree lines must accept the token. Read `Ref.hint`, and pass `hi
 
 ### Connection variables select the browser for every launch
 
-`AGENT_BROWSER_CDP`, `AGENT_BROWSER_AUTO_CONNECT`, and `AGENT_BROWSER_PROVIDER` now apply to `Browser.launch()` as well as to a lazily started `Browser()`. Unset them in a process that must launch a local browser, or name the target with `Browser.attach(CDPTarget(...))` or `LaunchOptions.provider`.
+`AGENT_BROWSER_CDP`, `AGENT_BROWSER_AUTO_CONNECT`, and `AGENT_BROWSER_PROVIDER` now apply to `Browser.launch()` as well as to a lazily started `Browser()`. Unset them in a process that must launch a local browser, or name the target with `Browser.attach(...)` or `LaunchOptions.provider`.
 
 ### Launch a local browser for downloads
 

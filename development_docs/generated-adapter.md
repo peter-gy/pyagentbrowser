@@ -1,9 +1,9 @@
 # Generated adapter
 
 `crates/agent-browser-build` registers selected modules from the
-pinned upstream submodule, writes adapted modules and wrapper trees to Cargo
-[`OUT_DIR`](https://doc.rust-lang.org/cargo/reference/build-scripts.html#outputs-of-the-build-script),
-and generates protocol types. The adapter's build script calls this crate.
+pinned upstream submodule and writes adapted modules and wrapper trees to Cargo
+[`OUT_DIR`](https://doc.rust-lang.org/cargo/reference/build-scripts.html#outputs-of-the-build-script).
+The adapter's build script calls this crate.
 Cargo compiles the resulting modules inside `agent-browser-adapter`.
 
 The upstream checkout is immutable input. Every downstream rewrite has a narrow inspected anchor, an expected match count, and a failure path when upstream moves.
@@ -19,12 +19,11 @@ behavior.
 | ---------------------------- | --------------------------------------------- |
 | Pinned source modules        | `third_party/agent-browser/cli/src/`          |
 | Pinned source resources      | Files included by registered source modules   |
-| Pinned protocol schemas      | `third_party/agent-browser/cli/cdp-protocol/` |
 | Downstream dependency mirror | `crates/agent-browser-adapter/Cargo.toml`     |
-| Module registry and protocol generation | `crates/agent-browser-build/src/registry.rs` and `src/protocol/` |
+| Module registry | `crates/agent-browser-build/src/registry.rs` |
 | Capability transformations | `crates/agent-browser-build/src/features/` |
-| Runtime document behavior | `crates/agent-browser-adapter/src/documents/` |
-| Engine settings, confirmation, and namespace | `crates/agent-browser-adapter/src/options.rs`, `confirmation.rs`, and `namespace.rs` |
+| Page, frame, and ref scope of a command | `crates/agent-browser-adapter/src/scope.rs` and `frames.rs` |
+| Engine settings, confirmation, and per-engine context | `crates/agent-browser-adapter/src/options.rs`, `confirmation.rs`, and `context.rs` |
 | Generated Rust modules       | Cargo `OUT_DIR`                               |
 | Stable library exports       | `crates/agent-browser-adapter/src/lib.rs`     |
 
@@ -42,12 +41,18 @@ Git submodule checkout.
 | Surface               | Downstream contract                                                                  | Nearest evidence                            |
 | --------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------- |
 | Upstream module tree  | Register engine modules and write adapted modules needed by the embedded library     | Adapter Rust smoke and native smoke         |
-| CDP protocol types    | Generate browser and JavaScript protocol bindings from upstream JSON schemas         | Adapter compilation and native engine seams |
 | Confirmation identity | Park each command under its request ID. Authorize `confirm` against that ID, the current policy, and allowed domains before upstream replays the command. Authorize `deny` against that ID | Adapter smoke confirmation cases            |
-| Locator policy action | Check a semantic locator command under the action it performs as well as its own name | Adapter smoke policy cases and the semantic-query confirmation seam |
-| Session settings      | Build the settings from environment defaults, the environment connection target, and engine options, keep security settings in process memory, and refuse a planned change to them except a first allowed-domains list | Adapter smoke and native option tests       |
-| Chrome launch flags   | Enable the WebMCP feature under the name Chrome 157 and later use                    | WebMCP browser seam                         |
-| Engine namespace      | Send upstream's reads of the process namespace to the namespace the calling thread entered, so the socket and state directories follow each engine | Adapter smoke, native namespace, and namespace integration tests |
+| Command scope         | Apply `_targetId`, `_frameId`, and `_refGeneration` after the policy gates on CDP, BiDi, and WebDriver, gate an implied tab switch as `tab_switch`, and report the resulting identity and failure codes | Document, tab, and Firefox integration tests |
+| Frame listing         | Answer `frame` with `list` with the frames below the selected page or frame | Document and Firefox integration tests |
+| Frame capture         | Clip a page screenshot to the selected frame and keep `ifChanged` baselines apart | Frame geometry integration tests |
+| Frame waits           | Read the URL and load state of the selected frame, and refuse a network-idle wait in a frame | Document scope integration tests |
+| Ref generation        | Number the main document whose refs are active. Restore the number with the refs after a Back/Forward Cache restore, and on Chrome when a tab becomes active again | Navigation, ref, and document scope integration tests |
+| Ref identity          | Fail an SDK ref whose element was replaced, on CDP and BiDi | Frame geometry and Firefox integration tests |
+| Pinned tabs           | Mark a pin that this process holds, because upstream counts a pin only while a daemon is alive. Forget the session of a tab that a peer pinned, so the tab can be used once it is released | Document scope integration tests |
+| Attach record         | Keep it in the engine's memory, so an engine leaves the file of a command line session alone | Document scope integration tests |
+| Semantic click        | Run the whole click command on a semantic locator's match, so `button`, `modifiers`, and `clickCount` apply | Document integration tests |
+| Session settings      | Build the settings from environment defaults, the environment connection target, and engine options, keep security settings in process memory, and refuse a planned change to them except a first allowed-domains list. Refuse a safety rule that names no action | Adapter smoke and native option tests       |
+| Engine context        | Send upstream's reads of the process namespace and of the selected frame to the engine the calling thread works for | Adapter smoke, native namespace, and namespace integration tests |
 | Tab binding           | Expose stable `targetId`                                                             | Tab and integration tests                   |
 | Stream response       | Preserve the success envelope expected by Python                                     | Native stream tests                         |
 | Dashboard boundary    | Expose stream observation while Python retains browser control and session ownership | Native dashboard tests                      |

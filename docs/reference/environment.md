@@ -34,17 +34,22 @@ agent host. Notebook display protocols read the same screenshot bytes.
 
 ## Browser selection
 
-Local launch checks the explicit executable environment, the native cache and discovery path, system Chrome or Chromium installations, and browser caches managed by Puppeteer or Playwright. It prepares Chrome for Testing when discovery fails.
+Local launch checks the explicit executable environment, the native cache and discovery path, system Chrome or Chromium installations, and browser caches managed by Puppeteer or Playwright. It prepares Chrome for Testing when discovery fails. Downloads cover macOS, Windows x86-64, and Linux x86-64 and arm64.
 
 | Variable | Contract |
 | --- | --- |
-| `AGENT_BROWSER_EXECUTABLE_PATH` | Select the local Chrome or Chromium executable. |
-| `AGENT_BROWSER_ENGINE` | Select `chrome`, `lightpanda`, or `obscura` when `LaunchOptions.engine` is unset. |
-| `AGENT_BROWSER_PROVIDER` | Select `browserbase`, `browserless`, `browser-use` or `browseruse`, `kernel`, `agentcore`, `ios`, `safari`, or a configured provider plugin when `LaunchOptions.provider` is unset. |
-| `AGENT_BROWSER_CDP` | Attach to an existing browser's Chrome DevTools Protocol port or WebSocket URL when the controller names no `CDPTarget`. |
-| `AGENT_BROWSER_CDP_HEADERS` | Send a JSON object of WebSocket headers with the `AGENT_BROWSER_CDP` connection. |
+| `AGENT_BROWSER_EXECUTABLE_PATH` | Select the local browser executable. It must match the selected engine. |
+| `AGENT_BROWSER_ENGINE` | Select `chrome`, `firefox`, `lightpanda`, or `obscura` when `LaunchOptions.engine` is unset. |
+| `AGENT_BROWSER_PROVIDER` | Select `browserbase`, `browserless`, `browser-use` or `browseruse`, `kernel`, `agentcore`, `ios`, `safari`, `ladybird`, or a configured provider plugin when `LaunchOptions.provider` is unset. |
+| `AGENT_BROWSER_PLUGINS` | Register provider and other plugins as a JSON array of objects with `name`, `command`, and `capabilities`. |
+| `AGENT_BROWSER_IOS_DEVICE` | Select the `ios` device name when `LaunchOptions.device` is unset. |
+| `AGENT_BROWSER_CDP` | Attach to a running browser's port or URL over CDP, WebDriver BiDi, or WebDriver Classic when the controller names no endpoint. |
+| `AGENT_BROWSER_CDP_HEADERS` | Send a JSON object of HTTP headers with the `AGENT_BROWSER_CDP` connection. |
 | `AGENT_BROWSER_AUTO_CONNECT` | Discover and attach to a running Chrome instance. `0`, `false`, and `no` leave it off. |
 | `AGENT_BROWSER_WEBGPU` | Enable the native local WebGPU preset unless `LaunchOptions.webgpu` overrides it. |
+| `AGENT_BROWSER_SMOOTH_SCROLLING` | Set to `1` or `true` to keep native smooth scrolling unless `LaunchOptions.smooth_scrolling` overrides it. |
+| `AGENT_BROWSER_ALLOWED_DOMAINS` | Restrict the session to a comma-separated domain list when `SessionOptions.allowed_domains` is unset. A value that lists no domain raises `ValueError`. |
+| `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, `NO_PROXY` | Route connections to remote browser endpoints. Only `http://` proxies are supported. |
 | `AGENT_BROWSER_AUTOSAVE_INTERVAL_MS` | Set keyed restore autosave cadence unless `RestoreOptions.autosave_interval_ms` overrides it. |
 | `AGENT_BROWSER_DASHBOARD_CLI_VERSION` | Set the external dashboard version written to session discovery metadata. |
 | `AGENT_BROWSER_SOCKET_DIR` | Select the native socket and control-file base directory. Saved browser state uses its separate state directory. |
@@ -54,7 +59,9 @@ Local launch checks the explicit executable environment, the native cache and di
 
 The engine reads these variables when a controller creates its native session. Explicit Python options take precedence where the same behavior is configurable in `LaunchOptions`, `SessionOptions`, or `RestoreOptions`.
 
-A connection variable selects the browser for every launch of that controller, including `Browser.launch()`. `Browser.attach(CDPTarget(...))` and `LaunchOptions.provider` replace it.
+A connection variable selects the browser for every launch of that controller, including `Browser.launch()`. `Browser.attach()` and `LaunchOptions.provider` replace it.
+
+`AGENT_BROWSER_CAPABILITIES` and `AGENT_BROWSER_MAX_SESSIONS` configure the upstream command-line tool and its background daemon. For the SDK, pass `capabilities` in Python and limit concurrency by limiting the controllers your application creates.
 
 External providers require provider-specific credentials and can create billable remote browser sessions. Follow the [upstream configuration reference](https://agent-browser.dev/configuration) for the embedded engine version.
 
